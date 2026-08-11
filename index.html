@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OracleTrainer — Aprende Oracle SQL Interactivamente</title>
+    <meta name="description" content="OracleTrainer: Plataforma interactiva para aprender Oracle SQL con ejercicios prácticos, validación en tiempo real y base de datos simulada.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    <style>
+        /* ═══════════════════════════════════════════════
+           DESIGN TOKENS
+           ═══════════════════════════════════════════════ */
+        :root {
+            --bg-body: #06060a;
+            --bg-sidebar: rgba(10, 10, 16, 0.97);
+            --bg-editor: rgba(0, 0, 0, 0.45);
+            --bg-results: rgba(0, 255, 135, 0.03);
+
+            --glass-bg: linear-gradient(135deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.018) 100%);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-border-hover: rgba(255, 255, 255, 0.16);
+            --glass-shadow: 0 8px 32px rgba(0,0,0,0.45);
+            --glass-inset: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.25);
+
+            --text-primary: #e8e8ed;
+            --text-secondary: #8e8e93;
+            --text-tertiary: #58585e;
+            --text-code: #c5c8c6;
+
+            --accent: #00ff87;
+            --accent-dim: #00cc6a;
+            --accent-bg: rgba(0, 255, 135, 0.07);
+            --accent-glow: 0 0 24px rgba(0, 255, 135, 0.35), 0 0 60px rgba(0, 255, 135, 0.1);
+            --error: #ff453a;
+            --error-bg: rgba(255, 69, 58, 0.08);
+            --warning: #ff9f0a;
+            --info: #5e5ce6;
+
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 20px;
+
+            --sidebar-w: 280px;
+            --font-main: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+
+            --ease: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ═══════════════════════════════════════════════
+           RESET & BASE
+           ═══════════════════════════════════════════════ */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html { font-size: 15px; scroll-behavior: smooth; }
+
+        body {
+            font-family: var(--font-main);
+            background: var(--bg-body);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow: hidden;
+            background-image:
+                radial-gradient(ellipse at 8% 92%, rgba(0,255,135,0.025) 0%, transparent 55%),
+                radial-gradient(ellipse at 92% 8%, rgba(90,100,255,0.03) 0%, transparent 55%),
+                radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0.008) 0%, transparent 70%);
+        }
+
+        ::selection { background: rgba(0,255,135,0.25); color: #fff; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.18); }
+
+        /* ═══════════════════════════════════════════════
+           LAYOUT
+           ═══════════════════════════════════════════════ */
+        #app {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+        }
+
+        /* ═══════════════════════════════════════════════
+           MOBILE HEADER
+           ═══════════════════════════════════════════════ */
+        #mobileHeader {
+            display: none;
+            position: fixed; top: 0; left: 0; right: 0;
+            height: 56px; z-index: 1000;
+            background: rgba(10,10,16,0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--glass-border);
+            align-items: center;
+            padding: 0 16px;
+            gap: 12px;
+        }
+        #mobileHeader h1 { font-size: 1.15rem; font-weight: 600; }
+        #menuToggle {
+            background: none; border: none; color: var(--text-primary);
+            font-size: 1.5rem; cursor: pointer; padding: 4px 8px;
+        }
+
+        #sidebarOverlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.55); z-index: 1001;
+            opacity: 0; transition: opacity 0.3s var(--ease);
+        }
+        #sidebarOverlay.active { opacity: 1; }
+
+        /* ═══════════════════════════════════════════════
+           SIDEBAR
+           ═══════════════════════════════════════════════ */
+        #sidebar {
+            width: var(--sidebar-w);
+            min-width: var(--sidebar-w);
+            height: 100vh;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--glass-border);
+            display: flex;
+            flex-direction: column;
+            z-index: 1002;
+            transition: transform 0.35s var(--ease);
+        }
+
+        .sidebar-header {
+            padding: 28px 22px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .logo { display: flex; flex-direction: column; gap: 2px; }
+        .logo-row { display: flex; align-items: center; gap: 10px; }
+        .logo-icon {
+            font-size: 1.6rem;
+            background: linear-gradient(135deg, var(--accent) 0%, #00bfff 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 8px rgba(0,255,135,0.3));
+        }
+        .logo h1 {
+            font-size: 1.35rem; font-weight: 700; letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #fff 0%, rgba(255,255,255,0.7) 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .logo-sub {
+            font-size: 0.7rem; color: var(--text-tertiary);
+            letter-spacing: 2.5px; text-transform: uppercase;
+            margin-top: 4px; padding-left: 2px;
+        }
+
+        /* Navigation */
+        #chapterNav {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 0;
+        }
+
+        .chapter-group { margin-bottom: 4px; }
+        .chapter-header {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 22px; cursor: pointer;
+            color: var(--text-secondary);
+            font-size: 0.78rem; font-weight: 600;
+            text-transform: uppercase; letter-spacing: 1px;
+            transition: all 0.2s var(--ease);
+            user-select: none;
+        }
+        .chapter-header:hover { color: var(--text-primary); background: rgba(255,255,255,0.03); }
+        .chapter-header .ch-icon { font-size: 0.95rem; }
+        .chapter-header .ch-arrow {
+            margin-left: auto; font-size: 0.65rem;
+            transition: transform 0.25s var(--ease);
+        }
+        .chapter-header.expanded .ch-arrow { transform: rotate(90deg); }
+
+        .chapter-exercises {
+            max-height: 0; overflow: hidden;
+            transition: max-height 0.35s var(--ease);
+        }
+        .chapter-exercises.open { max-height: 600px; }
+
+        .exercise-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 8px 22px 8px 42px; cursor: pointer;
+            font-size: 0.82rem; color: var(--text-tertiary);
+            transition: all 0.2s var(--ease);
+            border-left: 2px solid transparent;
+            position: relative;
+        }
+        .exercise-item:hover {
+            color: var(--text-primary);
+            background: rgba(255,255,255,0.025);
+        }
+        .exercise-item.active {
+            color: var(--accent);
+            background: var(--accent-bg);
+            border-left-color: var(--accent);
+        }
+        .exercise-item.completed .ex-check {
+            color: var(--accent); opacity: 1;
+        }
+        .ex-check {
+            font-size: 0.75rem; opacity: 0.25;
+            min-width: 16px; text-align: center;
+        }
+        .ex-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ex-num {
+            font-family: var(--font-mono); font-size: 0.7rem;
+            opacity: 0.5; min-width: 28px;
+        }
+
+        /* Sidebar footer */
+        .sidebar-footer {
+            padding: 16px 22px 20px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+        .progress-info { display: flex; flex-direction: column; gap: 8px; }
+        .progress-text { font-size: 0.75rem; color: var(--text-secondary); }
+        .progress-bar {
+            width: 100%; height: 4px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 2px; overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%; width: 0%;
+            background: linear-gradient(90deg, var(--accent), #00bfff);
+            border-radius: 2px;
+            transition: width 0.6s var(--ease);
+        }
+
+        /* ═══════════════════════════════════════════════
+           MAIN CONTENT
+           ═══════════════════════════════════════════════ */
+        #mainContent {
+            flex: 1;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .split-view {
+            display: flex;
+            height: 100%;
+            gap: 0;
+        }
+
+        /* ─── Theory Panel ─── */
+        .theory-panel {
+            width: 42%;
+            min-width: 320px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--glass-border);
+        }
+        .panel-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 32px 28px 40px;
+        }
+
+        .lesson-header {
+            display: flex; align-items: center; gap: 14px;
+            margin-bottom: 24px;
+        }
+        .badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 4px 12px; border-radius: 20px;
+            font-family: var(--font-mono); font-size: 0.75rem;
+            font-weight: 600; letter-spacing: 0.5px;
+            background: var(--accent-bg);
+            color: var(--accent);
+            border: 1px solid rgba(0,255,135,0.15);
+        }
+        .lesson-title {
+            font-size: 1.5rem; font-weight: 700;
+            letter-spacing: -0.5px; line-height: 1.2;
+        }
+
+        .theory-text {
+            font-size: 0.92rem; line-height: 1.75;
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+        }
+        .theory-text code {
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            background: rgba(255,255,255,0.06);
+            padding: 2px 7px; border-radius: 5px;
+            color: var(--accent);
+        }
+        .theory-text strong { color: var(--text-primary); font-weight: 600; }
+
+        /* Instruction box */
+        .instruction-box {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            padding: 20px 22px;
+            margin-bottom: 20px;
+            box-shadow: var(--glass-shadow), var(--glass-inset);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+        }
+        .instruction-box h3 {
+            font-size: 0.82rem; font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 10px; letter-spacing: 0.5px;
+        }
+        .instruction-box p {
+            font-size: 0.95rem; line-height: 1.6;
+            color: var(--text-primary);
+        }
+
+        /* Reference tables */
+        .reference-section { margin-bottom: 18px; }
+        .ref-toggle {
+            width: 100%; display: flex; align-items: center;
+            gap: 8px; padding: 12px 16px;
+            background: rgba(255,255,255,0.025);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-md);
+            color: var(--text-secondary);
+            font-family: var(--font-main);
+            font-size: 0.82rem; font-weight: 500;
+            cursor: pointer; transition: all 0.2s var(--ease);
+        }
+        .ref-toggle:hover { background: rgba(255,255,255,0.045); color: var(--text-primary); }
+        .ref-toggle .arrow {
+            margin-left: auto; transition: transform 0.25s var(--ease);
+            font-size: 0.65rem;
+        }
+        .ref-toggle.open .arrow { transform: rotate(180deg); }
+        .ref-content {
+            max-height: 0; overflow: hidden;
+            transition: max-height 0.4s var(--ease);
+        }
+        .ref-content.open { max-height: 1200px; }
+        .ref-content-inner { padding-top: 12px; overflow-x: auto; padding-bottom: 8px; }
+
+        .ref-table-title {
+            font-family: var(--font-mono); font-size: 0.72rem;
+            color: var(--accent); letter-spacing: 1px;
+            margin-bottom: 8px; margin-top: 14px;
+            text-transform: uppercase;
+        }
+        .ref-table-title:first-child { margin-top: 0; }
+
+        .ref-table {
+            width: 100%; border-collapse: collapse;
+            font-size: 0.78rem; margin-bottom: 12px;
+        }
+        .ref-table th {
+            text-align: left; padding: 6px 10px;
+            background: rgba(255,255,255,0.04);
+            color: var(--text-secondary); font-weight: 600;
+            border-bottom: 1px solid var(--glass-border);
+            font-family: var(--font-mono); font-size: 0.72rem;
+            letter-spacing: 0.5px;
+        }
+        .ref-table td {
+            padding: 5px 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            color: var(--text-code);
+            font-family: var(--font-mono); font-size: 0.75rem;
+        }
+        .ref-table tr:last-child td { border-bottom: none; }
+        .ref-table .null-val { color: var(--text-tertiary); font-style: italic; }
+
+        /* Hint section */
+        .hint-section {
+            display: flex; flex-direction: column; gap: 10px;
+            margin-top: 4px;
+        }
+        .hint-btn, .answer-btn {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-sm);
+            padding: 8px 14px; cursor: pointer;
+            font-family: var(--font-main);
+            font-size: 0.8rem; color: var(--text-secondary);
+            transition: all 0.2s var(--ease);
+            text-align: left;
+        }
+        .hint-btn:hover, .answer-btn:hover {
+            background: rgba(255,255,255,0.06);
+            color: var(--text-primary);
+        }
+        .hint-text {
+            font-size: 0.85rem; line-height: 1.5;
+            color: var(--warning); padding: 10px 14px;
+            background: rgba(255,159,10,0.06);
+            border-radius: var(--radius-sm);
+            border: 1px solid rgba(255,159,10,0.12);
+        }
+        .answer-text {
+            font-family: var(--font-mono);
+            font-size: 0.82rem; line-height: 1.5;
+            color: var(--accent); padding: 12px 14px;
+            background: rgba(0,255,135,0.05);
+            border-radius: var(--radius-sm);
+            border: 1px solid rgba(0,255,135,0.12);
+            display: block; word-break: break-all;
+        }
+        .hidden { display: none !important; }
+
+        /* ─── Code Panel ─── */
+        .code-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            padding: 24px 28px 24px 20px;
+            gap: 16px;
+            overflow-y: auto;
+        }
+
+        .editor-wrapper {
+            background: var(--glass-bg);
+            border: 1.5px solid var(--glass-border);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--glass-shadow), var(--glass-inset);
+            backdrop-filter: blur(30px) saturate(180%);
+            -webkit-backdrop-filter: blur(30px) saturate(180%);
+            overflow: hidden;
+            transition: border-color 0.4s var(--ease), box-shadow 0.4s var(--ease);
+        }
+        .editor-wrapper.success {
+            border-color: rgba(0,255,135,0.5);
+            box-shadow: var(--glass-shadow), var(--accent-glow);
+        }
+        .editor-wrapper.error-state {
+            border-color: rgba(255,69,58,0.35);
+        }
+        .editor-wrapper.typing {
+            border-color: rgba(90,100,255,0.3);
+        }
+        .editor-wrapper.live {
+            border-color: rgba(0,180,255,0.4);
+            box-shadow: var(--glass-shadow), 0 0 18px rgba(0,180,255,0.15), 0 0 50px rgba(0,180,255,0.06);
+        }
+
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: var(--glass-shadow), 0 0 20px rgba(0,255,135,0.25), 0 0 50px rgba(0,255,135,0.08); }
+            50% { box-shadow: var(--glass-shadow), 0 0 30px rgba(0,255,135,0.45), 0 0 70px rgba(0,255,135,0.15); }
+        }
+        .editor-wrapper.success { animation: glow-pulse 2s ease-in-out infinite; }
+
+        /* Live query results (blue themed) */
+        .results-wrapper.live-result { border-color: rgba(0,180,255,0.2); }
+        .results-wrapper.live-result .results-header { color: #00b4ff; border-bottom-color: rgba(0,180,255,0.1); }
+        .results-wrapper.live-result .results-table th {
+            color: #00b4ff; background: rgba(0,180,255,0.05);
+            border-bottom-color: rgba(0,180,255,0.12);
+        }
+        .live-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            font-size: 0.65rem; font-weight: 600; letter-spacing: 0.8px;
+            padding: 2px 8px; border-radius: 10px;
+            background: rgba(0,180,255,0.1); color: #00b4ff;
+            border: 1px solid rgba(0,180,255,0.2);
+            text-transform: uppercase;
+        }
+        .lesson-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            font-size: 0.65rem; font-weight: 600; letter-spacing: 0.8px;
+            padding: 2px 8px; border-radius: 10px;
+            background: rgba(0,255,135,0.1); color: var(--accent);
+            border: 1px solid rgba(0,255,135,0.2);
+            text-transform: uppercase;
+        }
+
+        .editor-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 18px 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+        }
+        .editor-title {
+            font-size: 0.75rem; font-weight: 600;
+            color: var(--text-tertiary);
+            text-transform: uppercase; letter-spacing: 1.5px;
+        }
+        .editor-status {
+            font-size: 0.72rem; font-weight: 500;
+            display: flex; align-items: center; gap: 6px;
+            transition: all 0.3s var(--ease);
+        }
+        .editor-status.typing { color: var(--info); }
+        .editor-status.success { color: var(--accent); }
+        .editor-status.error { color: var(--error); }
+        .status-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            display: inline-block;
+        }
+        .status-dot.typing {
+            background: var(--info);
+            animation: blink 1.2s ease-in-out infinite;
+        }
+        .status-dot.success { background: var(--accent); }
+        .status-dot.error { background: var(--error); }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .editor-body {
+            display: flex;
+            min-height: 150px;
+        }
+        .line-numbers {
+            padding: 16px 0; min-width: 44px;
+            text-align: right; padding-right: 14px;
+            font-family: var(--font-mono);
+            font-size: 0.8rem; line-height: 1.65;
+            color: var(--text-tertiary);
+            user-select: none;
+            border-right: 1px solid rgba(255,255,255,0.04);
+        }
+
+        #sqlEditor {
+            flex: 1; border: none; outline: none;
+            background: transparent; resize: none;
+            padding: 16px 18px;
+            font-family: var(--font-mono);
+            font-size: 0.88rem; line-height: 1.65;
+            color: var(--text-code);
+            caret-color: var(--accent);
+            tab-size: 2; min-height: 150px;
+        }
+        #sqlEditor::placeholder {
+            color: var(--text-tertiary);
+            font-style: italic;
+        }
+
+        /* ─── Results ─── */
+        .results-container {
+            animation: fadeInUp 0.45s var(--ease) forwards;
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .results-wrapper {
+            background: var(--glass-bg);
+            border: 1px solid rgba(0,255,135,0.15);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--glass-shadow), var(--glass-inset);
+            backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+            overflow: hidden;
+        }
+        .results-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 20px;
+            border-bottom: 1px solid rgba(0,255,135,0.08);
+            font-size: 0.78rem; font-weight: 600;
+            color: var(--accent);
+        }
+        .row-count { font-weight: 400; color: var(--text-secondary); }
+
+        .results-body {
+            overflow-x: auto;
+            overflow-y: auto;
+            max-height: 40vh;
+            padding: 0;
+        }
+        .results-table {
+            width: 100%; border-collapse: collapse;
+        }
+        .results-table th {
+            text-align: left; padding: 10px 16px;
+            background: rgba(0,255,135,0.04);
+            font-family: var(--font-mono); font-size: 0.75rem;
+            font-weight: 600; color: var(--accent);
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid rgba(0,255,135,0.1);
+            white-space: nowrap;
+        }
+        .results-table td {
+            padding: 8px 16px;
+            font-family: var(--font-mono); font-size: 0.8rem;
+            color: var(--text-code);
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            white-space: nowrap;
+        }
+        .results-table tr:last-child td { border-bottom: none; }
+        .results-table tbody tr {
+            animation: rowFadeIn 0.3s var(--ease) forwards;
+            opacity: 0;
+        }
+        @keyframes rowFadeIn { to { opacity: 1; } }
+
+        .result-message {
+            padding: 24px;
+            text-align: center;
+            font-size: 1rem;
+            color: var(--accent);
+        }
+        .result-message .msg-icon { font-size: 2rem; display: block; margin-bottom: 10px; }
+
+        /* Next button */
+        .next-btn {
+            display: block; width: 100%;
+            margin-top: 14px; padding: 14px 24px;
+            background: linear-gradient(135deg, var(--accent) 0%, #00bfff 100%);
+            color: #000; font-family: var(--font-main);
+            font-size: 0.92rem; font-weight: 700;
+            border: none; border-radius: var(--radius-lg);
+            cursor: pointer; letter-spacing: 0.3px;
+            transition: all 0.3s var(--ease);
+            box-shadow: 0 4px 20px rgba(0,255,135,0.2);
+        }
+        .next-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(0,255,135,0.35);
+        }
+        .next-btn:active { transform: translateY(0); }
+
+        /* Error container */
+        .error-container {
+            animation: fadeInUp 0.35s var(--ease) forwards;
+        }
+        .error-wrapper {
+            display: flex; align-items: center; gap: 12px;
+            padding: 14px 20px;
+            background: var(--error-bg);
+            border: 1px solid rgba(255,69,58,0.2);
+            border-radius: var(--radius-lg);
+        }
+        .error-icon { font-size: 1.2rem; }
+        .error-text {
+            font-family: var(--font-mono);
+            font-size: 0.82rem; color: var(--error); line-height: 1.5;
+        }
+
+        /* Completion banner */
+        .completion-banner {
+            text-align: center; padding: 60px 32px;
+        }
+        .completion-banner .trophy { font-size: 4rem; margin-bottom: 16px; }
+        .completion-banner h2 {
+            font-size: 1.8rem; font-weight: 700; margin-bottom: 12px;
+            background: linear-gradient(135deg, var(--accent) 0%, #00bfff 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .completion-banner p { color: var(--text-secondary); font-size: 1rem; line-height: 1.6; }
+
+        /* ═══════════════════════════════════════════════
+           RESPONSIVE
+           ═══════════════════════════════════════════════ */
+        @media (max-width: 1000px) {
+            .split-view { flex-direction: column; overflow-y: auto; }
+            .theory-panel {
+                width: 100%; min-width: 0;
+                height: auto; border-right: none;
+                border-bottom: 1px solid var(--glass-border);
+            }
+            .code-panel { min-height: 50vh; }
+        }
+        @media (max-width: 768px) {
+            #mobileHeader { display: flex; }
+            #sidebar {
+                position: fixed; left: 0; top: 0;
+                transform: translateX(-100%);
+            }
+            #sidebar.open { transform: translateX(0); }
+            #mainContent { margin-top: 56px; height: calc(100vh - 56px); }
+            .panel-scroll { padding: 20px 16px 32px; }
+            .code-panel { padding: 16px; }
+            .lesson-title { font-size: 1.2rem; }
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/alasql@4/dist/alasql.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <!-- Mobile Header -->
+        <header id="mobileHeader">
+            <button id="menuToggle" aria-label="Abrir menú">☰</button>
+            <span class="logo-icon">⚡</span>
+            <h1>OracleTrainer</h1>
+        </header>
+
+        <!-- Sidebar overlay -->
+        <div id="sidebarOverlay"></div>
+
+        <!-- Sidebar -->
+        <aside id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <div class="logo-row">
+                        <span class="logo-icon">⚡</span>
+                        <h1>OracleTrainer</h1>
+                    </div>
+                    <span class="logo-sub">by Andres De Quintal</span>
+                </div>
+            </div>
+            <nav id="chapterNav"></nav>
+            <div class="sidebar-footer">
+                <div class="progress-info">
+                    <span id="progressText" class="progress-text">0 / 0 completados</span>
+                    <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+                    <button id="resetBtn" style="margin-top:10px;width:100%;padding:8px 12px;background:rgba(255,69,58,0.08);border:1px solid rgba(255,69,58,0.2);border-radius:var(--radius-sm);color:var(--error);font-family:var(--font-main);font-size:0.72rem;cursor:pointer;transition:all 0.2s var(--ease);letter-spacing:0.3px;">🔄 Reiniciar Progreso</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main content -->
+        <main id="mainContent">
+            <div class="split-view">
+                <!-- Theory Panel -->
+                <div class="theory-panel">
+                    <div class="panel-scroll">
+                        <div class="lesson-header">
+                            <span id="lessonBadge" class="badge">1.1</span>
+                            <h2 id="lessonTitle" class="lesson-title"></h2>
+                        </div>
+                        <div id="theoryContent" class="theory-text"></div>
+                        <div id="instructionBox" class="instruction-box">
+                            <h3>📝 Instrucción</h3>
+                            <p id="instructionText"></p>
+                        </div>
+                        <div class="reference-section">
+                            <button id="refToggle" class="ref-toggle">
+                                <span>📋 Base de Datos de Práctica</span>
+                                <span class="arrow">▼</span>
+                            </button>
+                            <div id="refContent" class="ref-content">
+                                <div class="ref-content-inner" id="refInner"></div>
+                            </div>
+                        </div>
+                        <div class="hint-section">
+                            <button id="hintBtn" class="hint-btn">💡 Ver Pista</button>
+                            <div id="hintText" class="hint-text hidden"></div>
+                            <button id="answerBtn" class="answer-btn">🔑 Ver Respuesta</button>
+                            <code id="answerText" class="answer-text hidden"></code>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Code Panel -->
+                <div class="code-panel" id="codePanel">
+                    <div class="editor-wrapper" id="editorWrapper">
+                        <div class="editor-header">
+                            <span class="editor-title">⌨ SQL Editor — Oracle</span>
+                            <span id="editorStatus" class="editor-status"></span>
+                        </div>
+                        <div class="editor-body">
+                            <div id="lineNumbers" class="line-numbers">1</div>
+                            <textarea id="sqlEditor" spellcheck="false"
+                                placeholder="Escribe tu consulta Oracle SQL aquí..."></textarea>
+                        </div>
+                    </div>
+                    <div id="resultsContainer" class="results-container hidden"></div>
+                    <div id="errorContainer" class="error-container hidden"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   DATA — Chapters & Exercises
+   ═══════════════════════════════════════════════════════ */
+
+const chapters = [
+    { id:1, title:'SELECT Básico',              icon:'📖' },
+    { id:2, title:'WHERE y Filtrado',            icon:'🔍' },
+    { id:3, title:'JOINs',                       icon:'🔗' },
+    { id:4, title:'Agregación (GROUP BY)',        icon:'📊' },
+    { id:5, title:'Funciones Oracle',            icon:'⚙️' },
+    { id:6, title:'Subconsultas',                icon:'🧩' },
+    { id:7, title:'ORDER BY y Paginación',       icon:'📑' },
+    { id:8, title:'DML (INSERT, UPDATE, DELETE)', icon:'✏️' },
+    { id:9, title:'DDL (CREATE, ALTER)',          icon:'🏗️' },
+];
+
+const exercises = [
+/* ─── CHAPTER 1: SELECT Básico ─── */
+{
+    ch:1, num:'1.1', title:'Tu primer SELECT',
+    theory:`La sentencia <code>SELECT</code> es el pilar fundamental de Oracle SQL. Con ella puedes consultar todos los datos almacenados en tus tablas. El carácter <strong>*</strong> (asterisco) es un comodín que significa "todas las columnas". La sintaxis más básica es: <code>SELECT columnas FROM tabla;</code>.`,
+    instruction:'Selecciona <strong>todas</strong> las columnas y todos los registros de la tabla <code>FRANELAS</code>.',
+    hint:'Usa el comodín * para seleccionar todas las columnas: SELECT * FROM ...',
+    answer:'SELECT * FROM FRANELAS',
+    headers:['ID','EQUIPO','TALLA','PRECIO','ID_CATEGORIA','FECHA_INGRESO','STOCK','COLOR'],
+    rows:[
+        [1,'REAL MADRID','M',44.99,1,'15/03/2026',30,'BLANCO'],
+        [2,'PORTUGAL 25/26','L',59.99,2,'01/06/2026',15,'ROJO'],
+        [3,'BARCELONA','S',42.50,1,'20/01/2025',0,'AZULGRANA'],
+        [4,'ARGENTINA','M',55.00,2,'10/04/2026',25,'CELESTE'],
+        [5,'MANCHESTER CITY','L',48.75,1,null,10,'AZUL'],
+    ],
+    rowsMsg:'5 filas seleccionadas.'
+},
+{
+    ch:1, num:'1.2', title:'Columnas específicas',
+    theory:`No siempre necesitas todas las columnas. Puedes listar únicamente las que te interesan separándolas con <strong>comas</strong>. Esto mejora el rendimiento y la legibilidad de tus consultas.`,
+    instruction:'Selecciona únicamente las columnas <code>EQUIPO</code> y <code>PRECIO</code> de la tabla <code>FRANELAS</code>.',
+    hint:'SELECT columna1, columna2 FROM tabla',
+    answer:'SELECT EQUIPO, PRECIO FROM FRANELAS',
+    headers:['EQUIPO','PRECIO'],
+    rows:[['REAL MADRID',44.99],['PORTUGAL 25/26',59.99],['BARCELONA',42.50],['ARGENTINA',55.00],['MANCHESTER CITY',48.75]],
+    rowsMsg:'5 filas seleccionadas.'
+},
+{
+    ch:1, num:'1.3', title:'Alias con AS',
+    theory:`Los <strong>alias</strong> permiten renombrar columnas en el resultado de tu consulta sin modificar la tabla real. Se crean con la palabra clave <code>AS</code>. Esto es útil para dar nombres más descriptivos o legibles a las columnas mostradas.`,
+    instruction:'Selecciona <code>EQUIPO</code> con el alias <code>NOMBRE</code> y <code>PRECIO</code> con el alias <code>COSTO</code> de la tabla <code>FRANELAS</code>.',
+    hint:'SELECT columna AS alias_nombre FROM tabla',
+    answer:'SELECT EQUIPO AS NOMBRE, PRECIO AS COSTO FROM FRANELAS',
+    headers:['NOMBRE','COSTO'],
+    rows:[['REAL MADRID',44.99],['PORTUGAL 25/26',59.99],['BARCELONA',42.50],['ARGENTINA',55.00],['MANCHESTER CITY',48.75]],
+    rowsMsg:'5 filas seleccionadas.'
+},
+{
+    ch:1, num:'1.4', title:'Valores únicos (DISTINCT)',
+    theory:`La cláusula <code>DISTINCT</code> elimina filas duplicadas del resultado. Es muy útil cuando necesitas conocer los valores únicos de una columna, por ejemplo, qué tallas están disponibles en tu inventario.`,
+    instruction:'Usa <code>DISTINCT</code> para obtener las tallas únicas disponibles en la tabla <code>FRANELAS</code>.',
+    hint:'SELECT DISTINCT columna FROM tabla',
+    answer:'SELECT DISTINCT TALLA FROM FRANELAS',
+    headers:['TALLA'],
+    rows:[['M'],['L'],['S']],
+    rowsMsg:'3 filas seleccionadas.'
+},
+{
+    ch:1, num:'1.5', title:'La tabla DUAL de Oracle',
+    theory:`Oracle tiene una tabla especial llamada <code>DUAL</code> que contiene una sola fila y una sola columna. Se usa para evaluar expresiones que no necesitan datos de ninguna tabla real, como obtener la fecha actual con <code>SYSDATE</code> o hacer cálculos aritméticos.`,
+    instruction:'Usa la tabla <code>DUAL</code> para obtener la fecha actual del sistema con <code>SYSDATE</code>.',
+    hint:'SELECT función FROM DUAL',
+    answer:'SELECT SYSDATE FROM DUAL',
+    headers:['SYSDATE'],
+    rows:[[new Date().toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'})]],
+    rowsMsg:'1 fila seleccionada.'
+},
+
+/* ─── CHAPTER 2: WHERE y Filtrado ─── */
+{
+    ch:2, num:'2.1', title:'Filtro con comparación',
+    theory:`La cláusula <code>WHERE</code> filtra filas según una condición. Oracle soporta los operadores de comparación estándar: <code>=</code>, <code>!=</code> o <code>&lt;&gt;</code>, <code>&gt;</code>, <code>&lt;</code>, <code>&gt;=</code>, <code>&lt;=</code>. Solo las filas que cumplan la condición aparecerán en el resultado.`,
+    instruction:'Selecciona <strong>todas</strong> las franelas cuyo <code>PRECIO</code> sea mayor a <strong>45</strong>.',
+    hint:'SELECT * FROM tabla WHERE columna > valor',
+    answer:'SELECT * FROM FRANELAS WHERE PRECIO > 45',
+    headers:['ID','EQUIPO','TALLA','PRECIO','ID_CATEGORIA','FECHA_INGRESO','STOCK','COLOR'],
+    rows:[
+        [2,'PORTUGAL 25/26','L',59.99,2,'01/06/2026',15,'ROJO'],
+        [4,'ARGENTINA','M',55.00,2,'10/04/2026',25,'CELESTE'],
+        [5,'MANCHESTER CITY','L',48.75,1,null,10,'AZUL'],
+    ],
+    rowsMsg:'3 filas seleccionadas.'
+},
+{
+    ch:2, num:'2.2', title:'Rango con BETWEEN',
+    theory:`El operador <code>BETWEEN</code> permite filtrar por un rango inclusivo de valores. Es equivalente a usar <code>&gt;= valor_min AND &lt;= valor_max</code>, pero mucho más legible. Funciona con números, fechas y cadenas.`,
+    instruction:'Selecciona el <code>EQUIPO</code> y <code>PRECIO</code> de las franelas cuyo precio esté entre <strong>40</strong> y <strong>50</strong>.',
+    hint:'... WHERE columna BETWEEN valor_min AND valor_max',
+    answer:'SELECT EQUIPO, PRECIO FROM FRANELAS WHERE PRECIO BETWEEN 40 AND 50',
+    headers:['EQUIPO','PRECIO'],
+    rows:[['REAL MADRID',44.99],['BARCELONA',42.50],['MANCHESTER CITY',48.75]],
+    rowsMsg:'3 filas seleccionadas.'
+},
+{
+    ch:2, num:'2.3', title:'Búsqueda con LIKE',
+    theory:`El operador <code>LIKE</code> realiza búsquedas de patrones en cadenas de texto. Usa <code>%</code> como comodín para cero o más caracteres y <code>_</code> para exactamente un carácter. Por ejemplo, <code>'%MADRID%'</code> encuentra cualquier texto que contenga "MADRID".`,
+    instruction:'Selecciona todas las franelas cuyo nombre de <code>EQUIPO</code> contenga la palabra <strong>MADRID</strong>.',
+    hint:"... WHERE columna LIKE '%TEXTO%'",
+    answer:"SELECT * FROM FRANELAS WHERE EQUIPO LIKE '%MADRID%'",
+    headers:['ID','EQUIPO','TALLA','PRECIO','ID_CATEGORIA','FECHA_INGRESO','STOCK','COLOR'],
+    rows:[[1,'REAL MADRID','M',44.99,1,'15/03/2026',30,'BLANCO']],
+    rowsMsg:'1 fila seleccionada.'
+},
+{
+    ch:2, num:'2.4', title:'Lista con IN',
+    theory:`El operador <code>IN</code> compara una columna contra una lista de valores posibles. Es equivalente a múltiples condiciones <code>OR</code>, pero más limpio y conciso. Los valores de texto deben ir entre comillas simples.`,
+    instruction:"Selecciona el <code>EQUIPO</code> y la <code>TALLA</code> de las franelas cuya talla sea <strong>'M'</strong> o <strong>'L'</strong> usando <code>IN</code>.",
+    hint:"... WHERE columna IN ('valor1', 'valor2')",
+    answer:"SELECT EQUIPO, TALLA FROM FRANELAS WHERE TALLA IN ('M', 'L')",
+    headers:['EQUIPO','TALLA'],
+    rows:[['REAL MADRID','M'],['PORTUGAL 25/26','L'],['ARGENTINA','M'],['MANCHESTER CITY','L']],
+    rowsMsg:'4 filas seleccionadas.'
+},
+{
+    ch:2, num:'2.5', title:'Valores nulos (IS NULL)',
+    theory:`En Oracle, <code>NULL</code> representa la ausencia de valor. <strong>No puedes comparar NULL con =</strong>; debes usar <code>IS NULL</code> o <code>IS NOT NULL</code>. Esta es una regla fundamental de SQL que muchos principiantes olvidan.`,
+    instruction:'Selecciona todas las franelas que <strong>no tengan</strong> fecha de ingreso (valor NULL).',
+    hint:'... WHERE columna IS NULL',
+    answer:'SELECT * FROM FRANELAS WHERE FECHA_INGRESO IS NULL',
+    headers:['ID','EQUIPO','TALLA','PRECIO','ID_CATEGORIA','FECHA_INGRESO','STOCK','COLOR'],
+    rows:[[5,'MANCHESTER CITY','L',48.75,1,null,10,'AZUL']],
+    rowsMsg:'1 fila seleccionada.'
+},
+{
+    ch:2, num:'2.6', title:'Condiciones múltiples (AND)',
+    theory:`Puedes combinar múltiples condiciones usando <code>AND</code> (todas deben cumplirse) y <code>OR</code> (al menos una debe cumplirse). Los paréntesis controlan el orden de evaluación cuando mezclas ambos operadores.`,
+    instruction:"Selecciona el <code>EQUIPO</code> y <code>PRECIO</code> de las franelas con precio mayor a <strong>45</strong> <code>AND</code> talla <strong>'L'</strong>.",
+    hint:"... WHERE condicion1 AND condicion2",
+    answer:"SELECT EQUIPO, PRECIO FROM FRANELAS WHERE PRECIO > 45 AND TALLA = 'L'",
+    headers:['EQUIPO','PRECIO'],
+    rows:[['PORTUGAL 25/26',59.99],['MANCHESTER CITY',48.75]],
+    rowsMsg:'2 filas seleccionadas.'
+},
+{
+    ch:2, num:'2.7', title:'Fechas con SYSDATE',
+    theory:`Oracle permite realizar aritmética con fechas. <code>SYSDATE</code> devuelve la fecha actual, y puedes restarle días directamente. Por ejemplo, <code>SYSDATE - 365</code> te da la fecha de hace un año. Esto es extremadamente útil para filtrar registros recientes.`,
+    instruction:'Selecciona todas las franelas ingresadas en el último año (<code>FECHA_INGRESO > SYSDATE - 365</code>).',
+    hint:'... WHERE columna_fecha > SYSDATE - N',
+    answer:'SELECT * FROM FRANELAS WHERE FECHA_INGRESO > SYSDATE - 365',
+    headers:['ID','EQUIPO','TALLA','PRECIO','ID_CATEGORIA','FECHA_INGRESO','STOCK','COLOR'],
+    rows:[
+        [1,'REAL MADRID','M',44.99,1,'15/03/2026',30,'BLANCO'],
+        [2,'PORTUGAL 25/26','L',59.99,2,'01/06/2026',15,'ROJO'],
+        [4,'ARGENTINA','M',55.00,2,'10/04/2026',25,'CELESTE'],
+    ],
+    rowsMsg:'3 filas seleccionadas.'
+},
+
+/* ─── CHAPTER 3: JOINs ─── */
+{
+    ch:3, num:'3.1', title:'EQUIJOIN (Join por Igualdad)',
+    theory:`Un <strong>EQUIJOIN</strong> es el tipo de unión más común en Oracle. Combina filas de dos o más tablas basándose en una condición de <strong>igualdad</strong> (<code>=</code>) entre la Primary Key (PK) y la Foreign Key (FK). En la sintaxis clásica de Oracle, las tablas se listan separadas por comas en el <code>FROM</code> y la condición de unión se escribe en el <code>WHERE</code>. <strong>Regla:</strong> cualifica siempre cada columna con su alias de tabla.`,
+    instruction:'Usando alias <code>F</code> y <code>C</code>, muestra el <code>EQUIPO</code> y el <code>NOMBRE_CATEGORIA</code>. Lista ambas tablas en el <code>FROM</code> separadas por coma y escribe la condición de unión en el <code>WHERE</code>.',
+    hint:'SELECT F.col, C.col FROM FRANELAS F, CATEGORIAS C WHERE F.ID_CATEGORIA = C.ID_CATEGORIA',
+    answer:'SELECT F.EQUIPO, C.NOMBRE_CATEGORIA FROM FRANELAS F, CATEGORIAS C WHERE F.ID_CATEGORIA = C.ID_CATEGORIA',
+    headers:['EQUIPO','NOMBRE_CATEGORIA'],
+    rows:[['REAL MADRID','CLUBES'],['PORTUGAL 25/26','SELECCIONES']],
+    rowsMsg:'20 filas seleccionadas.'
+},
+{
+    ch:3, num:'3.2', title:'NON EQUIJOIN (Join por Rango)',
+    theory:`Un <strong>NON EQUIJOIN</strong> se usa cuando no hay una clave que coincida exactamente, sino que la relación se define por una condición diferente a "=" (como usar <code>BETWEEN</code>, <code>&gt;</code>, <code>&lt;</code>). Por ejemplo, ver a qué <strong>Nivel de Descuento</strong> pertenece cada franela basándose en su precio.`,
+    instruction:'Usando la nueva tabla <code>DESCUENTOS</code>, muestra el <code>EQUIPO</code>, el <code>PRECIO</code> y el <code>NIVEL</code>. Usa un <code>JOIN</code> donde el precio de la franela esté <code>BETWEEN</code> el precio mínimo y máximo del descuento.',
+    hint:'SELECT F.EQUIPO, F.PRECIO, D.NIVEL FROM FRANELAS F JOIN DESCUENTOS D ON F.PRECIO BETWEEN D.PRECIO_MIN AND D.PRECIO_MAX',
+    answer:'SELECT F.EQUIPO, F.PRECIO, D.NIVEL FROM FRANELAS F JOIN DESCUENTOS D ON F.PRECIO BETWEEN D.PRECIO_MIN AND D.PRECIO_MAX',
+    headers:['EQUIPO','PRECIO','NIVEL'],
+    rows:[['REAL MADRID',44.99,'ECONOMICO']],
+    rowsMsg:'20 filas seleccionadas.'
+},
+{
+    ch:3, num:'3.3', title:'SELF JOIN (Join Recursivo)',
+    theory:`Un <strong>SELF JOIN</strong> ocurre cuando una tabla se une consigo misma. Es esencial para relaciones recursivas, como la típica estructura de Empleado-Jefe en una misma tabla. Para esto <strong>es obligatorio usar alias de tablas</strong> (ej. E para Empleado, J para Jefe) para que la base de datos pueda distinguirlas.`,
+    instruction:'Nuestra tienda tiene una tabla <code>EMPLEADOS</code>. Usando un SELF JOIN, muestra el <code>NOMBRE</code> del empleado y el <code>NOMBRE</code> de su jefe.',
+    hint:'SELECT E.NOMBRE, J.NOMBRE FROM EMPLEADOS E JOIN EMPLEADOS J ON E.ID_JEFE = J.ID_EMPLEADO',
+    answer:'SELECT E.NOMBRE, J.NOMBRE FROM EMPLEADOS E JOIN EMPLEADOS J ON E.ID_JEFE = J.ID_EMPLEADO',
+    headers:['NOMBRE','NOMBRE_JEFE'],
+    rows:[['Ana Gerente','Carlos Director'],['Luis Vendedor','Ana Gerente']],
+    rowsMsg:'3 filas seleccionadas.'
+},
+{
+    ch:3, num:'3.4', title:'OUTER JOIN (Sintaxis (+))',
+    theory:`Un <strong>OUTER JOIN</strong> muestra las coincidencias <strong>más</strong> las filas sin par de una de las tablas. Oracle tiene una sintaxis propia: el operador <code>(+)</code>, que se coloca del lado de la tabla que <strong>puede no tener equivalencia</strong> (la que tendrá NULLs). Si pones <code>(+)</code> en CATEGORIAS, obtienes todas las FRANELAS incluso las que no tengan categoría asignada. En Oracle moderno también puedes usar <code>LEFT JOIN</code>.`,
+    instruction:'Muestra el <code>EQUIPO</code> y <code>NOMBRE_CATEGORIA</code> usando la sintaxis <code>(+)</code> de Oracle. Pon <code>(+)</code> del lado de <code>C.ID_CATEGORIA</code> para mostrar todas las franelas aunque no tengan categoría.',
+    hint:'SELECT F.EQUIPO, C.NOMBRE_CATEGORIA FROM FRANELAS F, CATEGORIAS C WHERE F.ID_CATEGORIA = C.ID_CATEGORIA(+)',
+    answer:'SELECT F.EQUIPO, C.NOMBRE_CATEGORIA FROM FRANELAS F, CATEGORIAS C WHERE F.ID_CATEGORIA = C.ID_CATEGORIA(+)',
+    headers:['EQUIPO','NOMBRE_CATEGORIA'],
+    rows:[['REAL MADRID','CLUBES'],['COLOMBIA',null]],
+    rowsMsg:'20 filas seleccionadas.'
+},
+
+/* ─── CHAPTER 4: Agregación ─── */
+{
+    ch:4, num:'4.1', title:'Conteo total (COUNT)',
+    theory:`Las funciones de <strong>agregación</strong> realizan cálculos sobre un conjunto de filas y devuelven un solo valor. <code>COUNT(*)</code> cuenta el número total de filas. Otras funciones clave son <code>SUM()</code>, <code>AVG()</code>, <code>MIN()</code> y <code>MAX()</code>.`,
+    instruction:'Cuenta el número total de franelas en la tabla <code>FRANELAS</code>.',
+    hint:'SELECT COUNT(*) FROM tabla',
+    answer:'SELECT COUNT(*) FROM FRANELAS',
+    headers:['COUNT(*)'],
+    rows:[[5]],
+    rowsMsg:'1 fila seleccionada.'
+},
+{
+    ch:4, num:'4.2', title:'GROUP BY con COUNT',
+    theory:`Si quieres saber cuántos productos tienes <strong>por categoría</strong>, la función <code>COUNT(*)</code> cuenta las filas, pero necesitas <code>GROUP BY</code> para decirle a Oracle cómo dividir esos conteos. <strong>Regla de oro:</strong> todo lo que pongas en el <code>SELECT</code> que no sea una función de agregación, debe ir obligatoriamente en el <code>GROUP BY</code>.`,
+    instruction:'Muestra el <code>ID_CATEGORIA</code> y el conteo total de franelas por categoría.',
+    hint:'SELECT col, COUNT(*) FROM tabla GROUP BY col',
+    answer:'SELECT ID_CATEGORIA, COUNT(*) FROM FRANELAS GROUP BY ID_CATEGORIA',
+    headers:['ID_CATEGORIA','COUNT(*)'],
+    rows:[[1,3],[2,2]],
+    rowsMsg:'2 filas seleccionadas.'
+},
+{
+    ch:4, num:'4.3', title:'Promedio (AVG)',
+    theory:`La función <code>AVG(columna)</code> calcula el promedio aritmético de los valores numéricos de una columna. Los valores <code>NULL</code> son ignorados automáticamente por todas las funciones de agregación en Oracle.`,
+    instruction:'Calcula el precio promedio de todas las franelas.',
+    hint:'SELECT AVG(columna) FROM tabla',
+    answer:'SELECT AVG(PRECIO) FROM FRANELAS',
+    headers:['AVG(PRECIO)'],
+    rows:[[50.246]],
+    rowsMsg:'1 fila seleccionada.'
+},
+{
+    ch:4, num:'4.4', title:'Suma por grupo (SUM)',
+    theory:`<code>SUM(columna)</code> suma todos los valores de una columna numérica. Combinada con <code>GROUP BY</code>, puedes obtener subtotales para cada grupo. Esto es esencial para reportes de inventario y análisis financiero.`,
+    instruction:'Muestra el <code>ID_CATEGORIA</code> y la suma total de <code>STOCK</code> por categoría.',
+    hint:'SELECT col, SUM(col) FROM tabla GROUP BY col',
+    answer:'SELECT ID_CATEGORIA, SUM(STOCK) FROM FRANELAS GROUP BY ID_CATEGORIA',
+    headers:['ID_CATEGORIA','SUM(STOCK)'],
+    rows:[[1,40],[2,40]],
+    rowsMsg:'2 filas seleccionadas.'
+},
+{
+    ch:4, num:'4.5', title:'Filtro de grupos (HAVING)',
+    theory:`<code>HAVING</code> filtra <strong>grupos</strong> después de la agregación, mientras que <code>WHERE</code> filtra <strong>filas individuales</strong> antes de agrupar. Es un error común confundirlos. Usa <code>HAVING</code> cuando tu condición involucre una función de agregación como <code>COUNT()</code>, <code>SUM()</code>, etc.`,
+    instruction:'Muestra el <code>ID_CATEGORIA</code> y el conteo de franelas, pero solo para categorías con más de <strong>2</strong> franelas.',
+    hint:'... GROUP BY col HAVING COUNT(*) > N',
+    answer:'SELECT ID_CATEGORIA, COUNT(*) FROM FRANELAS GROUP BY ID_CATEGORIA HAVING COUNT(*) > 2',
+    headers:['ID_CATEGORIA','COUNT(*)'],
+    rows:[[1,3]],
+    rowsMsg:'1 fila seleccionada.'
+},
+{
+    ch:4, num:'4.6', title:'Mínimo y Máximo',
+    theory:`<code>MIN(columna)</code> y <code>MAX(columna)</code> devuelven el valor más bajo y más alto respectivamente. Funcionan con números, fechas y textos (orden alfabético). Son ideales para encontrar extremos en tus datos.`,
+    instruction:'Muestra el precio mínimo y máximo de todas las franelas.',
+    hint:'SELECT MIN(col), MAX(col) FROM tabla',
+    answer:'SELECT MIN(PRECIO), MAX(PRECIO) FROM FRANELAS',
+    headers:['MIN(PRECIO)','MAX(PRECIO)'],
+    rows:[[42.50,59.99]],
+    rowsMsg:'1 fila seleccionada.'
+},
+
+/* ─── CHAPTER 5: Funciones Oracle ─── */
+{
+    ch:5, num:'5.1', title:'Concatenación con ||',
+    theory:`A diferencia de otros motores que usan <code>CONCAT()</code>, Oracle utiliza el operador <code>||</code> (doble barra vertical) para unir textos y columnas de forma nativa. Además, <code>UPPER()</code> transforma textos a mayúsculas. Puedes crear columnas calculadas usando alias con <code>AS</code>.`,
+    instruction:"Selecciona el nombre del equipo y su precio en una sola columna con formato <strong>\"EQUIPO - PRECIO\"</strong>. Usa <code>UPPER()</code> y <code>||</code>. Llama a esta columna <code>CATALOGO</code>.",
+    hint:"SELECT UPPER(col) || ' - ' || col AS alias FROM tabla",
+    answer:"SELECT UPPER(EQUIPO) || ' - ' || PRECIO AS CATALOGO FROM FRANELAS",
+    headers:['CATALOGO'],
+    rows:[['REAL MADRID - 44.99'],['PORTUGAL 25/26 - 59.99'],['BARCELONA - 42.5'],['ARGENTINA - 55'],['MANCHESTER CITY - 48.75']],
+    rowsMsg:'5 filas seleccionadas.'
+},
+{
+    ch:5, num:'5.2', title:'Manejo de NULLs (NVL)',
+    theory:`La función <code>NVL(expresión, valor_sustituto)</code> es exclusiva de Oracle y reemplaza los valores <code>NULL</code> con un valor alternativo. Cuando mezclas tipos de datos (ej. fecha y texto), necesitas convertir primero con <code>TO_CHAR()</code>. Esta función es esencial para reportes limpios.`,
+    instruction:"Muestra el <code>EQUIPO</code> y la fecha de ingreso. Para las franelas sin fecha, muestra <strong>'NO DISPONIBLE'</strong> usando <code>NVL</code> y <code>TO_CHAR</code>. Usa el alias <code>INGRESO</code>.",
+    hint:"SELECT col, NVL(TO_CHAR(col_fecha), 'texto') AS alias FROM tabla",
+    answer:"SELECT EQUIPO, NVL(TO_CHAR(FECHA_INGRESO), 'NO DISPONIBLE') AS INGRESO FROM FRANELAS",
+    headers:['EQUIPO','INGRESO'],
+    rows:[['REAL MADRID','15/03/2026'],['PORTUGAL 25/26','01/06/2026'],['BARCELONA','20/01/2025'],['ARGENTINA','10/04/2026'],['MANCHESTER CITY','NO DISPONIBLE']],
+    rowsMsg:'5 filas seleccionadas.'
+},
+{
+    ch:5, num:'5.3', title:'Decodificación (DECODE)',
+    theory:`<code>DECODE()</code> es una función Oracle que actúa como un <code>SWITCH/CASE</code> simplificado. Compara una expresión con una serie de valores y devuelve el resultado correspondiente. Sintaxis: <code>DECODE(expr, val1, result1, val2, result2, ..., default)</code>.`,
+    instruction:"Muestra el <code>EQUIPO</code> y traduce la <code>TALLA</code> usando DECODE: <strong>'S'→'SMALL'</strong>, <strong>'M'→'MEDIUM'</strong>, <strong>'L'→'LARGE'</strong>. Alias: <code>TALLA_DESC</code>.",
+    hint:"DECODE(columna, 'val1', 'resultado1', 'val2', 'resultado2', ...)",
+    answer:"SELECT EQUIPO, DECODE(TALLA, 'S', 'SMALL', 'M', 'MEDIUM', 'L', 'LARGE') AS TALLA_DESC FROM FRANELAS",
+    headers:['EQUIPO','TALLA_DESC'],
+    rows:[['REAL MADRID','MEDIUM'],['PORTUGAL 25/26','LARGE'],['BARCELONA','SMALL'],['ARGENTINA','MEDIUM'],['MANCHESTER CITY','LARGE']],
+    rowsMsg:'5 filas seleccionadas.'
+},
+{
+    ch:5, num:'5.4', title:'Expresión CASE WHEN',
+    theory:`<code>CASE WHEN</code> es la alternativa estándar ANSI a <code>DECODE</code>. Es más potente porque permite condiciones complejas (rangos, comparaciones). Cada bloque <code>WHEN condición THEN resultado</code> se evalúa en orden y el primero que sea verdadero gana. Siempre se cierra con <code>END</code>.`,
+    instruction:"Clasifica las franelas por gama según su precio: mayor a 50 → <strong>'PREMIUM'</strong>, mayor a 40 → <strong>'STANDARD'</strong>, el resto → <strong>'ECONOMICO'</strong>. Alias: <code>GAMA</code>.",
+    hint:"CASE WHEN condicion THEN 'valor' WHEN ... ELSE 'default' END AS alias",
+    answer:"SELECT EQUIPO, CASE WHEN PRECIO > 50 THEN 'PREMIUM' WHEN PRECIO > 40 THEN 'STANDARD' ELSE 'ECONOMICO' END AS GAMA FROM FRANELAS",
+    headers:['EQUIPO','GAMA'],
+    rows:[['REAL MADRID','STANDARD'],['PORTUGAL 25/26','PREMIUM'],['BARCELONA','STANDARD'],['ARGENTINA','PREMIUM'],['MANCHESTER CITY','STANDARD']],
+    rowsMsg:'5 filas seleccionadas.'
+},
+{
+    ch:5, num:'5.5', title:'SUBSTR y LENGTH',
+    theory:`<code>SUBSTR(cadena, inicio, longitud)</code> extrae una subcadena comenzando en la posición <code>inicio</code>. <code>LENGTH(cadena)</code> devuelve la longitud total del texto. A diferencia de muchos lenguajes, en Oracle las posiciones comienzan en <strong>1</strong>, no en 0.`,
+    instruction:'Muestra el <code>EQUIPO</code>, sus primeras 3 letras como <code>CODIGO</code> y la longitud del nombre como <code>LONGITUD</code>.',
+    hint:'SELECT col, SUBSTR(col, 1, 3) AS alias, LENGTH(col) AS alias FROM tabla',
+    answer:'SELECT EQUIPO, SUBSTR(EQUIPO, 1, 3) AS CODIGO, LENGTH(EQUIPO) AS LONGITUD FROM FRANELAS',
+    headers:['EQUIPO','CODIGO','LONGITUD'],
+    rows:[['REAL MADRID','REA',11],['PORTUGAL 25/26','POR',14],['BARCELONA','BAR',9],['ARGENTINA','ARG',9],['MANCHESTER CITY','MAN',15]],
+    rowsMsg:'5 filas seleccionadas.'
+},
+{
+    ch:5, num:'5.6', title:'Redondeo (ROUND)',
+    theory:`<code>ROUND(número, decimales)</code> redondea un número al número de decimales especificado. Si omites el segundo argumento, redondea al entero más cercano. Oracle usa "redondeo estándar" (0.5 hacia arriba). También existe <code>TRUNC()</code> que simplemente trunca sin redondear.`,
+    instruction:'Muestra el <code>EQUIPO</code> y su precio redondeado al entero más cercano como <code>PRECIO_REDONDEADO</code>.',
+    hint:'SELECT col, ROUND(col) AS alias FROM tabla',
+    answer:'SELECT EQUIPO, ROUND(PRECIO) AS PRECIO_REDONDEADO FROM FRANELAS',
+    headers:['EQUIPO','PRECIO_REDONDEADO'],
+    rows:[['REAL MADRID',45],['PORTUGAL 25/26',60],['BARCELONA',43],['ARGENTINA',55],['MANCHESTER CITY',49]],
+    rowsMsg:'5 filas seleccionadas.'
+},
+
+/* ─── CHAPTER 6: Subconsultas ─── */
+{
+    ch:6, num:'6.1', title:'Subconsulta en WHERE',
+    theory:`Una <strong>subconsulta</strong> (o subquery) es una consulta anidada dentro de otra. La subconsulta se ejecuta primero y su resultado se usa como valor de comparación en la consulta principal. Esto te permite hacer filtros dinámicos basados en cálculos sobre los mismos datos.`,
+    instruction:'Selecciona todas las franelas cuyo <code>PRECIO</code> sea mayor al <strong>precio promedio</strong> de la tabla. Usa una subconsulta con <code>AVG()</code>.',
+    hint:'... WHERE PRECIO > (SELECT AVG(PRECIO) FROM ...)',
+    answer:'SELECT * FROM FRANELAS WHERE PRECIO > (SELECT AVG(PRECIO) FROM FRANELAS)',
+    headers:['ID','EQUIPO','TALLA','PRECIO','ID_CATEGORIA','FECHA_INGRESO','STOCK','COLOR'],
+    rows:[
+        [2,'PORTUGAL 25/26','L',59.99,2,'01/06/2026',15,'ROJO'],
+        [4,'ARGENTINA','M',55.00,2,'10/04/2026',25,'CELESTE'],
+    ],
+    rowsMsg:'2 filas seleccionadas.'
+},
+{
+    ch:6, num:'6.2', title:'Subconsulta con IN',
+    theory:`Cuando la subconsulta devuelve <strong>múltiples filas</strong>, no puedes usar <code>=</code> (eso da error). En su lugar, usa <code>IN</code> para verificar si el valor está en el conjunto de resultados de la subconsulta. Es como preguntar: "¿está este valor en la lista?".`,
+    instruction:"Selecciona todas las franelas cuyo <code>ID_CATEGORIA</code> pertenezca a la categoría <strong>'CLUBES'</strong>. Obtén el ID desde la tabla <code>CATEGORIAS</code> con una subconsulta.",
+    hint:"... WHERE col IN (SELECT col FROM otra_tabla WHERE condicion)",
+    answer:"SELECT * FROM FRANELAS WHERE ID_CATEGORIA IN (SELECT ID_CATEGORIA FROM CATEGORIAS WHERE NOMBRE_CATEGORIA = 'CLUBES')",
+    headers:['ID','EQUIPO','TALLA','PRECIO','ID_CATEGORIA','FECHA_INGRESO','STOCK','COLOR'],
+    rows:[
+        [1,'REAL MADRID','M',44.99,1,'15/03/2026',30,'BLANCO'],
+        [3,'BARCELONA','S',42.50,1,'20/01/2025',0,'AZULGRANA'],
+        [5,'MANCHESTER CITY','L',48.75,1,null,10,'AZUL'],
+    ],
+    rowsMsg:'3 filas seleccionadas.'
+},
+{
+    ch:6, num:'6.3', title:'Subconsulta con EXISTS',
+    theory:`<code>EXISTS</code> verifica si una subconsulta devuelve <strong>al menos una fila</strong>. Es más eficiente que <code>IN</code> en tablas grandes porque Oracle deja de buscar en cuanto encuentra la primera coincidencia. La subconsulta suele usar <code>SELECT 1</code> ya que el valor no importa, solo si existe o no.`,
+    instruction:"Muestra el <code>EQUIPO</code> de las franelas que pertenecen a la categoría <strong>'SELECCIONES'</strong> usando <code>EXISTS</code>. Correlaciona con <code>CATEGORIAS.ID_CATEGORIA = FRANELAS.ID_CATEGORIA</code>.",
+    hint:"... WHERE EXISTS (SELECT 1 FROM tabla WHERE tabla.col = outer.col AND condicion)",
+    answer:"SELECT EQUIPO FROM FRANELAS WHERE EXISTS (SELECT 1 FROM CATEGORIAS WHERE CATEGORIAS.ID_CATEGORIA = FRANELAS.ID_CATEGORIA AND NOMBRE_CATEGORIA = 'SELECCIONES')",
+    headers:['EQUIPO'],
+    rows:[['PORTUGAL 25/26'],['ARGENTINA']],
+    rowsMsg:'2 filas seleccionadas.'
+},
+
+/* ─── CHAPTER 7: ORDER BY y Paginación ─── */
+{
+    ch:7, num:'7.1', title:'Orden ascendente',
+    theory:`<code>ORDER BY</code> ordena los resultados de tu consulta. Por defecto, el orden es <strong>ascendente</strong> (<code>ASC</code>), que puedes indicar explícitamente. Para textos usa orden alfabético; para números, de menor a mayor; para fechas, de más antigua a más reciente.`,
+    instruction:'Muestra el <code>EQUIPO</code> y <code>PRECIO</code> ordenados por precio de forma ascendente (<code>ASC</code>).',
+    hint:'... ORDER BY columna ASC',
+    answer:'SELECT EQUIPO, PRECIO FROM FRANELAS ORDER BY PRECIO ASC',
+    headers:['EQUIPO','PRECIO'],
+    rows:[['BARCELONA',42.50],['REAL MADRID',44.99],['MANCHESTER CITY',48.75],['ARGENTINA',55.00],['PORTUGAL 25/26',59.99]],
+    rowsMsg:'5 filas seleccionadas.'
+},
+{
+    ch:7, num:'7.2', title:'Orden descendente',
+    theory:`<code>DESC</code> invierte el orden: números de mayor a menor, textos de Z a A, fechas de más reciente a más antigua. Es fundamental para rankings, "top ventas", precios más altos, etc.`,
+    instruction:'Muestra el <code>EQUIPO</code> y <code>PRECIO</code> ordenados por precio de forma descendente (<code>DESC</code>).',
+    hint:'... ORDER BY columna DESC',
+    answer:'SELECT EQUIPO, PRECIO FROM FRANELAS ORDER BY PRECIO DESC',
+    headers:['EQUIPO','PRECIO'],
+    rows:[['PORTUGAL 25/26',59.99],['ARGENTINA',55.00],['MANCHESTER CITY',48.75],['REAL MADRID',44.99],['BARCELONA',42.50]],
+    rowsMsg:'5 filas seleccionadas.'
+},
+{
+    ch:7, num:'7.3', title:'Orden por múltiples columnas',
+    theory:`Puedes ordenar por <strong>varias columnas</strong> separándolas con comas. Oracle ordena primero por la primera columna y, dentro de grupos iguales, por la segunda. Cada columna puede tener su propia dirección (<code>ASC</code>/<code>DESC</code>).`,
+    instruction:'Muestra <code>EQUIPO</code>, <code>TALLA</code> y <code>PRECIO</code>, ordenados primero por <code>TALLA</code> ascendente y luego por <code>PRECIO</code> descendente.',
+    hint:'... ORDER BY col1 ASC, col2 DESC',
+    answer:'SELECT EQUIPO, TALLA, PRECIO FROM FRANELAS ORDER BY TALLA ASC, PRECIO DESC',
+    headers:['EQUIPO','TALLA','PRECIO'],
+    rows:[['PORTUGAL 25/26','L',59.99],['MANCHESTER CITY','L',48.75],['ARGENTINA','M',55.00],['REAL MADRID','M',44.99],['BARCELONA','S',42.50]],
+    rowsMsg:'5 filas seleccionadas.'
+},
+{
+    ch:7, num:'7.4', title:'Top-N con FETCH FIRST',
+    theory:`Oracle 12c+ introdujo la sintaxis estándar ANSI <code>FETCH FIRST N ROWS ONLY</code> para limitar resultados. Esto reemplaza el viejo truco de <code>WHERE ROWNUM &lt;= N</code> y es mucho más intuitivo. Siempre úsalo junto con <code>ORDER BY</code> para obtener un Top-N predecible.`,
+    instruction:'Muestra las <strong>3 franelas más caras</strong>: <code>EQUIPO</code> y <code>PRECIO</code>, ordenadas por precio descendente, usando <code>FETCH FIRST 3 ROWS ONLY</code>.',
+    hint:'... ORDER BY col DESC FETCH FIRST N ROWS ONLY',
+    answer:'SELECT EQUIPO, PRECIO FROM FRANELAS ORDER BY PRECIO DESC FETCH FIRST 3 ROWS ONLY',
+    headers:['EQUIPO','PRECIO'],
+    rows:[['PORTUGAL 25/26',59.99],['ARGENTINA',55.00],['MANCHESTER CITY',48.75]],
+    rowsMsg:'3 filas seleccionadas.'
+},
+
+/* ─── CHAPTER 8: DML ─── */
+{
+    ch:8, num:'8.1', title:'INSERT INTO',
+    theory:`<code>INSERT INTO</code> agrega nuevas filas a una tabla. Puedes especificar las columnas destino entre paréntesis (recomendado) seguido de <code>VALUES</code> con los datos en el mismo orden. Los valores de texto van entre comillas simples, los números van directos.`,
+    instruction:"Inserta una nueva franela: ID=<strong>6</strong>, EQUIPO=<strong>'JUVENTUS'</strong>, TALLA=<strong>'M'</strong>, PRECIO=<strong>47.50</strong>, ID_CATEGORIA=<strong>1</strong>.",
+    hint:"INSERT INTO tabla (col1, col2, ...) VALUES (val1, val2, ...)",
+    answer:"INSERT INTO FRANELAS (ID, EQUIPO, TALLA, PRECIO, ID_CATEGORIA) VALUES (6, 'JUVENTUS', 'M', 47.50, 1)",
+    resultMsg:'✓ 1 fila insertada.',
+    rowsMsg:'1 fila insertada.'
+},
+{
+    ch:8, num:'8.2', title:'UPDATE SET',
+    theory:`<code>UPDATE</code> modifica datos existentes. Usa <code>SET</code> para indicar qué columnas cambiar y <code>WHERE</code> para limitar las filas afectadas. <strong>¡Precaución!</strong> Si omites <code>WHERE</code>, se actualizarán TODAS las filas de la tabla.`,
+    instruction:"Actualiza el <code>PRECIO</code> a <strong>49.99</strong> para la franela del equipo <strong>'REAL MADRID'</strong>.",
+    hint:"UPDATE tabla SET col = valor WHERE condicion",
+    answer:"UPDATE FRANELAS SET PRECIO = 49.99 WHERE EQUIPO = 'REAL MADRID'",
+    resultMsg:'✓ 1 fila actualizada.',
+    rowsMsg:'1 fila actualizada.'
+},
+{
+    ch:8, num:'8.3', title:'DELETE FROM',
+    theory:`<code>DELETE FROM</code> elimina filas de una tabla. Al igual que con <code>UPDATE</code>, <strong>siempre usa WHERE</strong> para especificar cuáles filas borrar. Un <code>DELETE</code> sin <code>WHERE</code> borrará todos los registros de la tabla.`,
+    instruction:'Elimina las franelas cuyo <code>STOCK</code> sea igual a <strong>0</strong>.',
+    hint:'DELETE FROM tabla WHERE condicion',
+    answer:'DELETE FROM FRANELAS WHERE STOCK = 0',
+    resultMsg:'✓ 1 fila eliminada.',
+    rowsMsg:'1 fila eliminada.'
+},
+
+/* ─── CHAPTER 9: DDL ─── */
+{
+    ch:9, num:'9.1', title:'CREATE TABLE',
+    theory:`Las sentencias <strong>DDL</strong> (Data Definition Language) modifican la estructura de la base de datos. <code>CREATE TABLE</code> crea una nueva tabla especificando cada columna con su nombre y tipo de dato Oracle: <code>NUMBER</code>, <code>VARCHAR2(tamaño)</code>, <code>DATE</code>, etc. <code>PRIMARY KEY</code> define la clave primaria.`,
+    instruction:'Crea una tabla <code>DESCUENTOS</code> con: <code>ID NUMBER PRIMARY KEY</code>, <code>PORCENTAJE NUMBER(5, 2)</code>, <code>DESCRIPCION VARCHAR2(100)</code>.',
+    hint:'CREATE TABLE nombre (col1 TIPO RESTRICCION, col2 TIPO, ...)',
+    answer:'CREATE TABLE DESCUENTOS (ID NUMBER PRIMARY KEY, PORCENTAJE NUMBER(5, 2), DESCRIPCION VARCHAR2(100))',
+    resultMsg:'✓ Tabla DESCUENTOS creada.',
+    rowsMsg:'Tabla creada.'
+},
+{
+    ch:9, num:'9.2', title:'ALTER TABLE ADD',
+    theory:`<code>ALTER TABLE ... ADD</code> agrega nuevas columnas a una tabla existente. La nueva columna se añade al final y permite <code>NULL</code> por defecto. Puedes agregar restricciones al mismo tiempo.`,
+    instruction:'Agrega una columna <code>TEMPORADA</code> de tipo <code>VARCHAR2(20)</code> a la tabla <code>FRANELAS</code>.',
+    hint:'ALTER TABLE tabla ADD columna TIPO',
+    answer:'ALTER TABLE FRANELAS ADD TEMPORADA VARCHAR2(20)',
+    resultMsg:'✓ Tabla FRANELAS alterada.',
+    rowsMsg:'Tabla alterada.'
+},
+{
+    ch:9, num:'9.3', title:'ALTER TABLE MODIFY',
+    theory:`<code>ALTER TABLE ... MODIFY</code> cambia las propiedades de una columna existente, como su tipo de dato o tamaño máximo. En Oracle, solo puedes ampliar el tamaño de un <code>VARCHAR2</code>; reducirlo requiere que los datos existentes quepan en el nuevo tamaño.`,
+    instruction:'Modifica la columna <code>EQUIPO</code> de la tabla <code>FRANELAS</code> para que acepte hasta <code>VARCHAR2(200)</code> caracteres.',
+    hint:'ALTER TABLE tabla MODIFY columna TIPO',
+    answer:'ALTER TABLE FRANELAS MODIFY EQUIPO VARCHAR2(200)',
+    resultMsg:'✓ Tabla FRANELAS alterada.',
+    rowsMsg:'Tabla alterada.'
+},
+];
+
+/* ═══════════════════════════════════════════════════════
+   REFERENCE DATA (for display)
+   ═══════════════════════════════════════════════════════ */
+const refTablesHTML = `
+<div class="ref-table-title">FRANELAS (20 registros)</div>
+<table class="ref-table">
+<tr><th>ID</th><th>EQUIPO</th><th>TALLA</th><th>PRECIO</th><th>ID_CATEGORIA</th><th>FECHA_INGRESO</th><th>STOCK</th><th>COLOR</th></tr>
+<tr><td>1</td><td>REAL MADRID</td><td>M</td><td>44.99</td><td>1</td><td>15/03/2026</td><td>30</td><td>BLANCO</td></tr>
+<tr><td>2</td><td>PORTUGAL 25/26</td><td>L</td><td>59.99</td><td>2</td><td>01/06/2026</td><td>15</td><td>ROJO</td></tr>
+<tr><td>3</td><td>BARCELONA</td><td>S</td><td>42.50</td><td>1</td><td>20/01/2025</td><td>0</td><td>AZULGRANA</td></tr>
+<tr><td>4</td><td>ARGENTINA</td><td>M</td><td>55.00</td><td>2</td><td>10/04/2026</td><td>25</td><td>CELESTE</td></tr>
+<tr><td>5</td><td>MANCHESTER CITY</td><td>L</td><td>48.75</td><td>1</td><td class="null-val">NULL</td><td>10</td><td>AZUL</td></tr>
+<tr><td>6</td><td>JUVENTUS</td><td>XL</td><td>46.50</td><td>1</td><td>28/02/2026</td><td>20</td><td>BLANCO</td></tr>
+<tr><td>7</td><td>BRASIL 2026</td><td>M</td><td>62.00</td><td>2</td><td>15/05/2026</td><td>35</td><td>AMARILLO</td></tr>
+<tr><td>8</td><td>AC MILAN RETRO 94</td><td>L</td><td>78.50</td><td>3</td><td>10/11/2025</td><td>8</td><td>ROJO</td></tr>
+<tr><td>9</td><td>PSG</td><td>S</td><td>51.25</td><td>1</td><td>05/01/2026</td><td>12</td><td>AZUL MARINO</td></tr>
+<tr><td>10</td><td>ALEMANIA</td><td>XL</td><td>57.50</td><td>2</td><td>20/03/2026</td><td>18</td><td>BLANCO</td></tr>
+<tr><td>11</td><td>INTER MIAMI</td><td>M</td><td>49.99</td><td>1</td><td>01/04/2026</td><td>40</td><td>ROSA</td></tr>
+<tr><td>12</td><td>COLOMBIA</td><td>L</td><td>54.00</td><td>2</td><td class="null-val">NULL</td><td>22</td><td>AMARILLO</td></tr>
+<tr><td>13</td><td>REAL MADRID RETRO 02</td><td>M</td><td>85.00</td><td>3</td><td>15/09/2025</td><td>5</td><td>BLANCO</td></tr>
+<tr><td>14</td><td>BAYERN MUNICH</td><td>S</td><td>47.25</td><td>1</td><td>14/02/2026</td><td>0</td><td>ROJO</td></tr>
+<tr><td>15</td><td>MEXICO</td><td>XL</td><td>52.75</td><td>2</td><td>10/06/2026</td><td>28</td><td>VERDE</td></tr>
+<tr><td>16</td><td>BOCA JUNIORS</td><td>L</td><td>43.50</td><td>1</td><td>01/12/2025</td><td>16</td><td>AZUL</td></tr>
+<tr><td>17</td><td>CHELSEA TRAINING</td><td>M</td><td>38.99</td><td>4</td><td>20/01/2026</td><td>50</td><td>AZUL</td></tr>
+<tr><td>18</td><td>BRASIL RETRO 70</td><td>S</td><td>89.99</td><td>3</td><td>05/08/2025</td><td>3</td><td>AMARILLO</td></tr>
+<tr><td>19</td><td>LIVERPOOL</td><td>M</td><td>45.50</td><td>1</td><td>01/05/2026</td><td>33</td><td>ROJO</td></tr>
+<tr><td>20</td><td>FRANCIA</td><td>L</td><td>58.00</td><td>2</td><td>25/04/2026</td><td>20</td><td>AZUL</td></tr>
+</table>
+<div class="ref-table-title">CATEGORIAS (4 registros)</div>
+<table class="ref-table">
+<tr><th>ID_CATEGORIA</th><th>NOMBRE_CATEGORIA</th><th>DESCRIPCION</th></tr>
+<tr><td>1</td><td>CLUBES</td><td>Franelas de clubes de fútbol</td></tr>
+<tr><td>2</td><td>SELECCIONES</td><td>Franelas de selecciones nacionales</td></tr>
+<tr><td>3</td><td>RETRO</td><td>Ediciones retro y vintage</td></tr>
+<tr><td>4</td><td>ENTRENAMIENTO</td><td>Ropa de entrenamiento y calentamiento</td></tr>
+</table>
+<div class="ref-table-title">DESCUENTOS (3 registros)</div>
+<table class="ref-table">
+<tr><th>NIVEL</th><th>PRECIO_MIN</th><th>PRECIO_MAX</th></tr>
+<tr><td>ECONOMICO</td><td>0.00</td><td>49.99</td></tr>
+<tr><td>ESTANDAR</td><td>50.00</td><td>69.99</td></tr>
+<tr><td>PREMIUM</td><td>70.00</td><td>999.99</td></tr>
+</table>
+<div class="ref-table-title">EMPLEADOS (4 registros)</div>
+<table class="ref-table">
+<tr><th>ID_EMPLEADO</th><th>NOMBRE</th><th>ID_JEFE</th></tr>
+<tr><td>1</td><td>Carlos Director</td><td class="null-val">NULL</td></tr>
+<tr><td>2</td><td>Ana Gerente</td><td>1</td></tr>
+<tr><td>3</td><td>Luis Vendedor</td><td>2</td></tr>
+<tr><td>4</td><td>Marta Vendedora</td><td>2</td></tr>
+</table>
+`;
+
+/* ═══════════════════════════════════════════════════════
+   DOM REFERENCES
+   ═══════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+
+const sidebar        = $('sidebar');
+const sidebarOverlay = $('sidebarOverlay');
+const menuToggle     = $('menuToggle');
+const chapterNav     = $('chapterNav');
+const progressText   = $('progressText');
+const progressFill   = $('progressFill');
+const lessonBadge    = $('lessonBadge');
+const lessonTitle    = $('lessonTitle');
+const theoryContent  = $('theoryContent');
+const instructionText= $('instructionText');
+const refToggle      = $('refToggle');
+const refContent     = $('refContent');
+const refInner       = $('refInner');
+const hintBtn        = $('hintBtn');
+const hintText       = $('hintText');
+const answerBtn      = $('answerBtn');
+const answerText     = $('answerText');
+const editorWrapper  = $('editorWrapper');
+const editorStatus   = $('editorStatus');
+const lineNumbers    = $('lineNumbers');
+const sqlEditor      = $('sqlEditor');
+const resultsContainer = $('resultsContainer');
+const errorContainer   = $('errorContainer');
+const codePanel      = $('codePanel');
+
+/* ═══════════════════════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════════════════════ */
+const STORAGE_KEY = 'oracletrainer_progress';
+const STORAGE_IDX = 'oracletrainer_current';
+
+/* Migrate from old OracleBolt keys if they exist */
+(function migrateStorage() {
+    const oldKey = 'oraclebolt_progress';
+    const oldIdx = 'oraclebolt_current';
+    if (!localStorage.getItem(STORAGE_KEY) && localStorage.getItem(oldKey)) {
+        localStorage.setItem(STORAGE_KEY, localStorage.getItem(oldKey));
+        localStorage.setItem(STORAGE_IDX, localStorage.getItem(oldIdx) || '0');
+        localStorage.removeItem(oldKey);
+        localStorage.removeItem(oldIdx);
+    }
+})();
+
+let completed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+let currentIndex = parseInt(localStorage.getItem(STORAGE_IDX) || '0');
+if (currentIndex >= exercises.length) currentIndex = 0;
+
+/* Precompute normalized answers */
+exercises.forEach(ex => { ex._norm = normalizeSQL(ex.answer); });
+
+/* ═══════════════════════════════════════════════════════
+   ALASQL — Oracle Compatibility Layer
+   ═══════════════════════════════════════════════════════ */
+
+/* Register Oracle-specific functions */
+alasql.fn.NVL = function(val, replacement) {
+    return (val === null || val === undefined) ? replacement : val;
+};
+alasql.fn.DECODE = function() {
+    const a = Array.from(arguments), expr = a[0];
+    for (let i = 1; i < a.length - 1; i += 2) { if (expr === a[i] || (expr !== null && String(expr) === String(a[i]))) return a[i + 1]; }
+    return (a.length % 2 === 0) ? a[a.length - 1] : null;
+};
+alasql.fn.SYSDATE_FN = function() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+alasql.fn.DATESUB = function(days) {
+    const d = new Date(); d.setDate(d.getDate() - days);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+alasql.fn.DATEADD_FN = function(days) {
+    const d = new Date(); d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+alasql.fn.TO_CHAR = function(val, fmt) {
+    if (val === null || val === undefined) return null;
+    if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)) {
+        const p = val.split('-'); return `${p[2]}/${p[1]}/${p[0]}`;
+    }
+    if (typeof val === 'number' && fmt) {
+        if (fmt.includes('$')) return '$' + val.toFixed(2);
+        return String(val);
+    }
+    return String(val);
+};
+alasql.fn.SUBSTR = function(str, start, len) {
+    if (str === null || str === undefined) return null;
+    const s = String(str);
+    return len !== undefined ? s.substring(start - 1, start - 1 + len) : s.substring(start - 1);
+};
+alasql.fn.INITCAP = function(str) {
+    if (!str) return str;
+    return String(str).toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+};
+alasql.fn.TRUNC_FN = function(n, d) {
+    if (n === null) return null;
+    const f = Math.pow(10, d || 0);
+    return Math.trunc(n * f) / f;
+};
+
+/* Preprocess Oracle SQL → AlaSQL-compatible SQL */
+function preprocessOracle(sql) {
+    let s = sql;
+    /* Oracle (+) outer join → standard LEFT/RIGHT JOIN */
+    s = convertOraclePlusJoin(s);
+    /* FETCH FIRST N ROWS ONLY → LIMIT N */
+    s = s.replace(/FETCH\s+FIRST\s+(\d+)\s+ROWS?\s+ONLY/gi, 'LIMIT $1');
+    /* SYSDATE - N → DATESUB(N) — must come before standalone SYSDATE */
+    s = s.replace(/SYSDATE\s*-\s*(\d+)/gi, 'DATESUB($1)');
+    s = s.replace(/SYSDATE\s*\+\s*(\d+)/gi, 'DATEADD_FN($1)');
+    /* Standalone SYSDATE → SYSDATE_FN() */
+    s = s.replace(/\bSYSDATE\b/gi, 'SYSDATE_FN()');
+    /* TRUNC() → TRUNC_FN() to avoid AlaSQL conflicts */
+    s = s.replace(/\bTRUNC\s*\(/gi, 'TRUNC_FN(');
+    /* VARCHAR2 → VARCHAR for DDL */
+    s = s.replace(/VARCHAR2/gi, 'VARCHAR');
+    /* NUMBER PRIMARY KEY → INT PRIMARY KEY for DDL */
+    s = s.replace(/\bNUMBER\s+PRIMARY\s+KEY/gi, 'INT PRIMARY KEY');
+    /* NUMBER(p,s) → DECIMAL(p,s) for DDL */
+    s = s.replace(/\bNUMBER\s*\(([^)]+)\)/gi, 'DECIMAL($1)');
+    /* Standalone NUMBER → DECIMAL for DDL */
+    s = s.replace(/\bNUMBER\b/gi, 'DECIMAL');
+    return s;
+}
+
+/* Convert Oracle (+) outer join syntax to ANSI LEFT/RIGHT JOIN */
+function convertOraclePlusJoin(sql) {
+    /* Match: FROM t1 a, t2 b WHERE a.col = b.col(+)  →  FROM t1 a LEFT JOIN t2 b ON a.col = b.col */
+    /* Match: FROM t1 a, t2 b WHERE a.col(+) = b.col  →  FROM t1 a RIGHT JOIN t2 b ON a.col = b.col */
+    const plusRx = /\bFROM\s+([A-Z_]\w*)\s+([A-Z_]\w*)\s*,\s*([A-Z_]\w*)\s+([A-Z_]\w*)\s+WHERE\s+([A-Z_]\w*\.[A-Z_]\w*)\s*(\(\+\))?\s*=\s*([A-Z_]\w*\.[A-Z_]\w*)\s*(\(\+\))?/i;
+    const m = sql.match(plusRx);
+    if (!m) return sql;
+    const [full, t1, a1, t2, a2, leftCol, leftPlus, rightCol, rightPlus] = m;
+    if (!leftPlus && !rightPlus) return sql; /* no (+), nothing to do */
+    const joinType = rightPlus ? 'LEFT JOIN' : 'RIGHT JOIN';
+    const onCond = leftPlus
+        ? `${leftCol.replace(/\(\+\)/, '')} = ${rightCol.replace(/\(\+\)/, '')}`
+        : `${leftCol} = ${rightCol}`;
+    const rest = sql.substring(sql.indexOf(full) + full.length);
+    const before = sql.substring(0, sql.indexOf(full));
+    /* Build new query: everything before FROM + new JOIN syntax + everything after WHERE condition */
+    let newFrom = `FROM ${t1} ${a1} ${joinType} ${t2} ${a2} ON ${onCond}`;
+    /* If there's remaining WHERE conditions (AND ...), keep them */
+    if (rest.trim().toUpperCase().startsWith('AND')) {
+        return `${before}${newFrom} WHERE ${rest.trim().substring(3).trim()}`;
+    }
+    return `${before}${newFrom}${rest}`;
+}
+
+/* Initialize / Reset the in-memory database */
+function initDB() {
+    try { alasql('DROP TABLE IF EXISTS FRANELAS'); } catch(e) {}
+    try { alasql('DROP TABLE IF EXISTS CATEGORIAS'); } catch(e) {}
+    try { alasql('DROP TABLE IF EXISTS DUAL'); } catch(e) {}
+    try { alasql('DROP TABLE IF EXISTS DESCUENTOS'); } catch(e) {}
+    try { alasql('DROP TABLE IF EXISTS EMPLEADOS'); } catch(e) {}
+
+    alasql(`CREATE TABLE CATEGORIAS (
+        ID_CATEGORIA INT, NOMBRE_CATEGORIA VARCHAR(50), DESCRIPCION VARCHAR(200)
+    )`);
+    alasql("INSERT INTO CATEGORIAS VALUES (1, 'CLUBES', 'Franelas de clubes de fútbol')");
+    alasql("INSERT INTO CATEGORIAS VALUES (2, 'SELECCIONES', 'Franelas de selecciones nacionales')");
+    alasql("INSERT INTO CATEGORIAS VALUES (3, 'RETRO', 'Ediciones retro y vintage')");
+    alasql("INSERT INTO CATEGORIAS VALUES (4, 'ENTRENAMIENTO', 'Ropa de entrenamiento y calentamiento')");
+
+    alasql(`CREATE TABLE DESCUENTOS (NIVEL VARCHAR(15), PRECIO_MIN DECIMAL(10,2), PRECIO_MAX DECIMAL(10,2))`);
+    alasql("INSERT INTO DESCUENTOS VALUES ('ECONOMICO', 0, 49.99)");
+    alasql("INSERT INTO DESCUENTOS VALUES ('ESTANDAR', 50.00, 69.99)");
+    alasql("INSERT INTO DESCUENTOS VALUES ('PREMIUM', 70.00, 999.99)");
+
+    alasql(`CREATE TABLE EMPLEADOS (ID_EMPLEADO INT, NOMBRE VARCHAR(50), ID_JEFE INT)`);
+    alasql("INSERT INTO EMPLEADOS VALUES (1, 'Carlos Director', NULL)");
+    alasql("INSERT INTO EMPLEADOS VALUES (2, 'Ana Gerente', 1)");
+    alasql("INSERT INTO EMPLEADOS VALUES (3, 'Luis Vendedor', 2)");
+    alasql("INSERT INTO EMPLEADOS VALUES (4, 'Marta Vendedora', 2)");
+
+    alasql(`CREATE TABLE FRANELAS (
+        ID INT, EQUIPO VARCHAR(100), TALLA VARCHAR(5), PRECIO DECIMAL(10,2),
+        ID_CATEGORIA INT, FECHA_INGRESO VARCHAR(20), STOCK INT, COLOR VARCHAR(50)
+    )`);
+    alasql("INSERT INTO FRANELAS VALUES (1,'REAL MADRID','M',44.99,1,'2026-03-15',30,'BLANCO')");
+    alasql("INSERT INTO FRANELAS VALUES (2,'PORTUGAL 25/26','L',59.99,2,'2026-06-01',15,'ROJO')");
+    alasql("INSERT INTO FRANELAS VALUES (3,'BARCELONA','S',42.50,1,'2025-01-20',0,'AZULGRANA')");
+    alasql("INSERT INTO FRANELAS VALUES (4,'ARGENTINA','M',55.00,2,'2026-04-10',25,'CELESTE')");
+    alasql("INSERT INTO FRANELAS VALUES (5,'MANCHESTER CITY','L',48.75,1,NULL,10,'AZUL')");
+    alasql("INSERT INTO FRANELAS VALUES (6,'JUVENTUS','XL',46.50,1,'2026-02-28',20,'BLANCO')");
+    alasql("INSERT INTO FRANELAS VALUES (7,'BRASIL 2026','M',62.00,2,'2026-05-15',35,'AMARILLO')");
+    alasql("INSERT INTO FRANELAS VALUES (8,'AC MILAN RETRO 94','L',78.50,3,'2025-11-10',8,'ROJO')");
+    alasql("INSERT INTO FRANELAS VALUES (9,'PSG','S',51.25,1,'2026-01-05',12,'AZUL MARINO')");
+    alasql("INSERT INTO FRANELAS VALUES (10,'ALEMANIA','XL',57.50,2,'2026-03-20',18,'BLANCO')");
+    alasql("INSERT INTO FRANELAS VALUES (11,'INTER MIAMI','M',49.99,1,'2026-04-01',40,'ROSA')");
+    alasql("INSERT INTO FRANELAS VALUES (12,'COLOMBIA','L',54.00,2,NULL,22,'AMARILLO')");
+    alasql("INSERT INTO FRANELAS VALUES (13,'REAL MADRID RETRO 02','M',85.00,3,'2025-09-15',5,'BLANCO')");
+    alasql("INSERT INTO FRANELAS VALUES (14,'BAYERN MUNICH','S',47.25,1,'2026-02-14',0,'ROJO')");
+    alasql("INSERT INTO FRANELAS VALUES (15,'MEXICO','XL',52.75,2,'2026-06-10',28,'VERDE')");
+    alasql("INSERT INTO FRANELAS VALUES (16,'BOCA JUNIORS','L',43.50,1,'2025-12-01',16,'AZUL')");
+    alasql("INSERT INTO FRANELAS VALUES (17,'CHELSEA TRAINING','M',38.99,4,'2026-01-20',50,'AZUL')");
+    alasql("INSERT INTO FRANELAS VALUES (18,'BRASIL RETRO 70','S',89.99,3,'2025-08-05',3,'AMARILLO')");
+    alasql("INSERT INTO FRANELAS VALUES (19,'LIVERPOOL','M',45.50,1,'2026-05-01',33,'ROJO')");
+    alasql("INSERT INTO FRANELAS VALUES (20,'FRANCIA','L',58.00,2,'2026-04-25',20,'AZUL')");
+
+    alasql("CREATE TABLE DUAL (DUMMY VARCHAR(1))");
+    alasql("INSERT INTO DUAL VALUES ('X')");
+}
+
+/* Format cell values for display */
+function formatCellValue(val) {
+    if (val === null || val === undefined) return '<span class="null-val">NULL</span>';
+    if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
+        const p = val.split('-'); return `${p[2]}/${p[1]}/${p[0]}`;
+    }
+    return String(val);
+}
+
+/* Map AlaSQL errors to Oracle error codes */
+function mapOracleError(msg) {
+    const m = String(msg).toLowerCase();
+    if (m.includes('table') && (m.includes('not found') || m.includes('not exist') || m.includes('undefined')))
+        return { code: 'ORA-00942', text: 'la tabla o vista no existe' };
+    if (m.includes('column') && (m.includes('not found') || m.includes('not exist') || m.includes('undefined')))
+        return { code: 'ORA-00904', text: 'identificador no válido' };
+    if (m.includes('parse') || m.includes('unexpected') || m.includes('syntax'))
+        return { code: 'ORA-00900', text: 'sentencia SQL no válida' };
+    if (m.includes('from'))
+        return { code: 'ORA-00923', text: 'palabra clave FROM no encontrada en el lugar esperado' };
+    if (m.includes('group'))
+        return { code: 'ORA-00979', text: 'no es una expresión GROUP BY' };
+    return { code: 'ORA-00900', text: 'sentencia SQL no válida' };
+}
+
+/* Init the DB on load */
+initDB();
+
+/* ═══════════════════════════════════════════════════════
+   NORMALIZER
+   ═══════════════════════════════════════════════════════ */
+function normalizeSQL(sql) {
+    /* Extract string literals to protect them */
+    const strings = [];
+    let s = sql.replace(/'[^']*'/g, match => {
+        strings.push(match.toUpperCase());
+        return `__S${strings.length - 1}__`;
+    });
+
+    /* Basic normalization */
+    s = s.replace(/[\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+
+    /* Commas */
+    s = s.replace(/\s*,\s*/g, ', ');
+
+    /* Dots (TABLE.COLUMN) */
+    s = s.replace(/\s*\.\s*/g, '.');
+
+    /* Parentheses */
+    s = s.replace(/\(\s+/g, '(');
+    s = s.replace(/\s+\)/g, ')');
+
+    /* Compound operators → placeholders (must be FIRST) */
+    s = s.replace(/\s*>=\s*/g, '__GTE__');
+    s = s.replace(/\s*<=\s*/g, '__LTE__');
+    s = s.replace(/\s*<>\s*/g, '__NEQ__');
+    s = s.replace(/\s*!=\s*/g, '__NEQ2__');
+    s = s.replace(/\s*\|\|\s*/g, '__CONCAT__');
+
+    /* Simple operators */
+    s = s.replace(/\s*=\s*/g, ' = ');
+    s = s.replace(/\s*>\s*/g, ' > ');
+    s = s.replace(/\s*<\s*/g, ' < ');
+
+    /* Restore compound operators */
+    s = s.replace(/__GTE__/g, ' >= ');
+    s = s.replace(/__LTE__/g, ' <= ');
+    s = s.replace(/__NEQ__/g, ' <> ');
+    s = s.replace(/__NEQ2__/g, ' != ');
+    s = s.replace(/__CONCAT__/g, ' || ');
+
+    /* Arithmetic between tokens */
+    s = s.replace(/(\w)\s*-\s*(\w)/g, '$1 - $2');
+    s = s.replace(/(\w)\s*\+\s*(\w)/g, '$1 + $2');
+
+    /* SELECT * FROM */
+    s = s.replace(/SELECT\s*\*\s*FROM/g, 'SELECT * FROM');
+
+    /* Trailing semicolon */
+    s = s.replace(/\s*;\s*$/, '');
+
+    /* Final whitespace cleanup */
+    s = s.replace(/\s+/g, ' ').trim();
+
+    /* Restore string literals */
+    s = s.replace(/__S(\d+)__/g, (_, i) => strings[parseInt(i)]);
+
+    return s;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER FUNCTIONS
+   ═══════════════════════════════════════════════════════ */
+
+/* Build sidebar navigation */
+function renderNav() {
+    chapterNav.innerHTML = '';
+    chapters.forEach(ch => {
+        const group = document.createElement('div');
+        group.className = 'chapter-group';
+        const chExercises = exercises.filter(e => e.ch === ch.id);
+        const isActive = exercises[currentIndex].ch === ch.id;
+
+        const header = document.createElement('div');
+        header.className = 'chapter-header' + (isActive ? ' expanded' : '');
+        header.innerHTML = `
+            <span class="ch-icon">${ch.icon}</span>
+            <span>${ch.id}. ${ch.title}</span>
+            <span class="ch-arrow">▶</span>
+        `;
+
+        const list = document.createElement('div');
+        list.className = 'chapter-exercises' + (isActive ? ' open' : '');
+
+        chExercises.forEach(ex => {
+            const idx = exercises.indexOf(ex);
+            const item = document.createElement('div');
+            const done = completed.includes(idx);
+            item.className = 'exercise-item'
+                + (idx === currentIndex ? ' active' : '')
+                + (done ? ' completed' : '');
+            item.innerHTML = `
+                <span class="ex-check">${done ? '✓' : '○'}</span>
+                <span class="ex-num">${ex.num}</span>
+                <span class="ex-label">${ex.title}</span>
+            `;
+            item.addEventListener('click', () => goTo(idx));
+            list.appendChild(item);
+        });
+
+        header.addEventListener('click', () => {
+            header.classList.toggle('expanded');
+            list.classList.toggle('open');
+        });
+
+        group.appendChild(header);
+        group.appendChild(list);
+        chapterNav.appendChild(group);
+    });
+}
+
+/* Render current exercise */
+function renderExercise() {
+    const ex = exercises[currentIndex];
+
+    /* Header */
+    lessonBadge.textContent = ex.num;
+    lessonTitle.textContent = ex.title;
+
+    /* Theory */
+    theoryContent.innerHTML = ex.theory;
+
+    /* Instruction */
+    instructionText.innerHTML = ex.instruction;
+
+    /* Reference tables */
+    refInner.innerHTML = refTablesHTML;
+
+    /* Hints */
+    hintText.textContent = ex.hint;
+    hintText.classList.add('hidden');
+    answerText.textContent = ex.answer + ';';
+    answerText.classList.add('hidden');
+
+    /* Reset DB for fresh state */
+    initDB();
+
+    /* Editor */
+    sqlEditor.value = '';
+    updateLineNumbers();
+    resetEditorState();
+
+    /* Results / Error */
+    resultsContainer.classList.add('hidden');
+    resultsContainer.innerHTML = '';
+    errorContainer.classList.add('hidden');
+    errorContainer.innerHTML = '';
+
+    /* Focus editor */
+    setTimeout(() => sqlEditor.focus(), 100);
+
+    /* Update progress */
+    updateProgress();
+    renderNav();
+
+    /* Save current index */
+    localStorage.setItem(STORAGE_IDX, currentIndex);
+
+    /* Close sidebar on mobile */
+    closeSidebar();
+}
+
+/* Build result table HTML */
+function buildResultHTML(ex) {
+    let html = '<div class="results-wrapper" style="background: var(--glass-bg); border: 1px solid rgba(0,255,135,0.15); border-radius: var(--radius-xl); box-shadow: var(--glass-shadow), var(--glass-inset); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); overflow: hidden;">';
+    html += `<div class="results-header"><span>📊 Resultado</span><span class="row-count">${ex.rowsMsg}</span></div>`;
+    html += '<div class="results-body">';
+
+    if (ex.resultMsg) {
+        /* DML / DDL result message */
+        html += `<div class="result-message"><span class="msg-icon">🎯</span>${ex.resultMsg}</div>`;
+    } else {
+        /* Data table */
+        html += '<table class="results-table"><thead><tr>';
+        ex.headers.forEach(h => { html += `<th>${h}</th>`; });
+        html += '</tr></thead><tbody>';
+        ex.rows.forEach((row, ri) => {
+            html += `<tr style="animation-delay:${ri * 0.05}s">`;
+            row.forEach(cell => {
+                const val = cell === null ? '<span class="null-val">NULL</span>' : cell;
+                html += `<td>${val}</td>`;
+            });
+            html += '</tr>';
+        });
+        html += '</tbody></table>';
+    }
+
+    html += '</div></div>';
+
+    /* Next button */
+    if (currentIndex < exercises.length - 1) {
+        html += '<button class="next-btn" id="nextBtn">Siguiente Ejercicio →</button>';
+    } else {
+        html += '<div class="completion-banner"><div class="trophy">🏆</div><h2>¡Felicidades!</h2><p>Has completado todos los ejercicios de OracleTrainer. Ahora dominas la sintaxis Oracle SQL.</p></div>';
+    }
+
+    return html;
+}
+
+/* ═══════════════════════════════════════════════════════
+   EDITOR STATE
+   ═══════════════════════════════════════════════════════ */
+function resetEditorState() {
+    editorWrapper.classList.remove('success', 'error-state', 'typing', 'live');
+    editorStatus.innerHTML = '';
+    editorStatus.className = 'editor-status';
+    editorStatus.style.color = '';
+}
+
+function setEditorTyping() {
+    editorWrapper.classList.remove('success', 'error-state', 'live');
+    editorWrapper.classList.add('typing');
+    editorStatus.className = 'editor-status typing';
+    editorStatus.innerHTML = '<span class="status-dot typing"></span> Evaluando…';
+}
+
+function setEditorSuccess() {
+    editorWrapper.classList.remove('typing', 'error-state', 'live');
+    editorWrapper.classList.add('success');
+    editorStatus.className = 'editor-status success';
+    editorStatus.innerHTML = '<span class="status-dot success"></span> ¡Correcto! — Respuesta del ejercicio';
+}
+
+function setEditorLive() {
+    editorWrapper.classList.remove('typing', 'error-state', 'success');
+    editorWrapper.classList.add('live');
+    editorStatus.className = 'editor-status';
+    editorStatus.style.color = '#00b4ff';
+    editorStatus.innerHTML = '<span class="status-dot" style="background:#00b4ff"></span> Consulta válida';
+}
+
+function setEditorError() {
+    editorWrapper.classList.remove('typing', 'success', 'live');
+    editorWrapper.classList.add('error-state');
+    editorStatus.className = 'editor-status error';
+    editorStatus.innerHTML = '<span class="status-dot error"></span> Error';
+}
+
+/* ═══════════════════════════════════════════════════════
+   VALIDATION
+   ═══════════════════════════════════════════════════════ */
+let debounceTimer = null;
+
+function validate() {
+    const raw = sqlEditor.value;
+    const trimmed = raw.trim();
+
+    /* Empty editor */
+    if (!trimmed) {
+        clearTimeout(debounceTimer);
+        resetEditorState();
+        resultsContainer.classList.add('hidden');
+        resultsContainer.innerHTML = '';
+        errorContainer.classList.add('hidden');
+        errorContainer.innerHTML = '';
+        return;
+    }
+
+    const normalized = normalizeSQL(trimmed);
+    const ex = exercises[currentIndex];
+    const isCorrectAnswer = (normalized === ex._norm);
+
+    /* ── INSTANT SUCCESS CHECK (lesson answer) ── */
+    if (isCorrectAnswer) {
+        clearTimeout(debounceTimer);
+        errorContainer.classList.add('hidden');
+        errorContainer.innerHTML = '';
+        setEditorSuccess();
+
+        /* Execute through engine for dynamic results */
+        initDB();
+        let processed = preprocessOracle(uppercaseSQL(trimmed));
+        processed = processed.replace(/;\s*$/, '');
+        try {
+            const result = alasql(processed);
+            if (Array.isArray(result) && result.length >= 0) {
+                const headers = result.length > 0 ? Object.keys(result[0]) : [];
+                const rows = result.map(r => headers.map(h => r[h]));
+                const msg = `${result.length} fila${result.length !== 1 ? 's' : ''} seleccionada${result.length !== 1 ? 's' : ''}.`;
+                resultsContainer.innerHTML = buildLiveResultHTML(headers, rows, msg, false, true);
+            } else if (ex.resultMsg) {
+                resultsContainer.innerHTML = buildLiveResultHTML(null, null, ex.resultMsg, true, true);
+            } else {
+                resultsContainer.innerHTML = buildLiveResultHTML(null, null, ex.rowsMsg || '✓ Sentencia ejecutada.', true, true);
+            }
+        } catch(e) {
+            /* Fallback to static results for DML/DDL that might fail on re-run */
+            resultsContainer.innerHTML = buildLiveResultHTML(null, null, ex.resultMsg || ex.rowsMsg || '✓ Sentencia ejecutada.', true, true);
+        }
+        resultsContainer.classList.remove('hidden');
+
+        const nextBtn = document.getElementById('nextBtn');
+        if (nextBtn) nextBtn.addEventListener('click', goNext);
+
+        if (!completed.includes(currentIndex)) {
+            completed.push(currentIndex);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(completed));
+            updateProgress();
+            renderNav();
+        }
+        return;
+    }
+
+    /* ── DEBOUNCED LIVE EXECUTION ── */
+    clearTimeout(debounceTimer);
+    setEditorTyping();
+
+    debounceTimer = setTimeout(() => {
+        executeLiveSQL(trimmed);
+    }, 200);
+}
+
+/* Uppercase SQL while preserving string literals case */
+function uppercaseSQL(sql) {
+    const strings = [];
+    let s = sql.replace(/'[^']*'/g, match => {
+        strings.push(match);
+        return `__S${strings.length - 1}__`;
+    });
+    s = s.toUpperCase();
+    s = s.replace(/__S(\d+)__/g, (_, i) => strings[parseInt(i)]);
+    return s;
+}
+
+/* ── Live SQL Execution Engine ── */
+function executeLiveSQL(sql) {
+    /* Reset DB to pristine state before each execution */
+    initDB();
+
+    /* Make keywords and identifiers uppercase, preserve strings */
+    sql = uppercaseSQL(sql);
+
+    /* Preprocess Oracle → AlaSQL */
+    let processed = preprocessOracle(sql);
+
+    /* Remove trailing semicolon for AlaSQL compatibility */
+    processed = processed.replace(/;\s*$/, '');
+
+    try {
+        const result = alasql(processed);
+        errorContainer.classList.add('hidden');
+        errorContainer.innerHTML = '';
+
+        /* Determine result type */
+        if (Array.isArray(result) && result.length >= 0) {
+            /* SELECT result */
+            if (result.length === 0) {
+                setEditorLive();
+                resultsContainer.innerHTML = buildLiveResultHTML([], [], '0 filas seleccionadas.');
+                resultsContainer.classList.remove('hidden');
+            } else {
+                const headers = Object.keys(result[0]);
+                const rows = result.map(r => headers.map(h => r[h]));
+                const msg = `${result.length} fila${result.length !== 1 ? 's' : ''} seleccionada${result.length !== 1 ? 's' : ''}.`;
+                setEditorLive();
+                resultsContainer.innerHTML = buildLiveResultHTML(headers, rows, msg);
+                resultsContainer.classList.remove('hidden');
+            }
+        } else if (typeof result === 'number') {
+            /* DML: result is number of affected rows */
+            setEditorLive();
+            const verb = /^\s*INSERT/i.test(sql) ? 'insertada' :
+                         /^\s*UPDATE/i.test(sql) ? 'actualizada' :
+                         /^\s*DELETE/i.test(sql) ? 'eliminada' : 'afectada';
+            const msg = `✓ ${result} fila${result !== 1 ? 's' : ''} ${verb}${result !== 1 ? 's' : ''}.`;
+            resultsContainer.innerHTML = buildLiveResultHTML(null, null, msg, true);
+            resultsContainer.classList.remove('hidden');
+        } else {
+            /* DDL or other: result is usually 1 or true */
+            setEditorLive();
+            let ddlMsg = '✓ Sentencia ejecutada correctamente.';
+            if (/^\s*CREATE\s+TABLE/i.test(sql)) ddlMsg = '✓ Tabla creada correctamente.';
+            else if (/^\s*ALTER\s+TABLE/i.test(sql)) ddlMsg = '✓ Tabla alterada correctamente.';
+            else if (/^\s*DROP\s+TABLE/i.test(sql)) ddlMsg = '✓ Tabla eliminada correctamente.';
+            resultsContainer.innerHTML = buildLiveResultHTML(null, null, ddlMsg, true);
+            resultsContainer.classList.remove('hidden');
+        }
+    } catch (e) {
+        /* SQL Error → show Oracle-style error */
+        resultsContainer.classList.add('hidden');
+        resultsContainer.innerHTML = '';
+        setEditorError();
+        const err = mapOracleError(e.message || String(e));
+        const detail = String(e.message || e).substring(0, 120);
+        errorContainer.innerHTML = `
+            <div class="error-wrapper">
+                <span class="error-icon">⚠️</span>
+                <span class="error-text">${err.code}: ${err.text}<br>
+                <span style="color:var(--text-secondary);font-size:0.72rem;font-style:italic;">${detail}</span></span>
+            </div>`;
+        errorContainer.classList.remove('hidden');
+    }
+}
+
+/* Build result HTML for LIVE and CORRECT queries */
+function buildLiveResultHTML(headers, rows, msg, isMessage, isCorrect) {
+    const wrapperClass = isCorrect ? 'results-wrapper' : 'results-wrapper live-result';
+    const borderColor = isCorrect ? 'rgba(0,255,135,0.15)' : 'rgba(0,180,255,0.2)';
+    const badge = isCorrect
+        ? '<span class="lesson-badge">✓ Ejercicio</span>'
+        : '<span class="live-badge">Live</span>';
+
+    let html = `<div class="${wrapperClass}" style="background:var(--glass-bg);border:1px solid ${borderColor};border-radius:var(--radius-xl);box-shadow:var(--glass-shadow),var(--glass-inset);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);overflow:hidden;">`;
+    html += `<div class="results-header"><span>📊 Resultado ${badge}</span><span class="row-count">${msg}</span></div>`;
+    html += '<div class="results-body">';
+
+    if (isMessage || !headers) {
+        html += `<div class="result-message"><span class="msg-icon">🎯</span>${msg}</div>`;
+    } else if (headers.length > 0) {
+        html += '<table class="results-table"><thead><tr>';
+        headers.forEach(h => { html += `<th>${String(h).toUpperCase()}</th>`; });
+        html += '</tr></thead><tbody>';
+        rows.forEach((row, ri) => {
+            html += `<tr style="animation-delay:${ri * 0.04}s">`;
+            row.forEach(cell => { html += `<td>${formatCellValue(cell)}</td>`; });
+            html += '</tr>';
+        });
+        html += '</tbody></table>';
+    } else {
+        html += '<div class="result-message" style="color:var(--text-secondary)">Consulta ejecutada. Sin resultados.</div>';
+    }
+
+    html += '</div></div>';
+
+    /* Add next button for correct answers */
+    if (isCorrect) {
+        if (currentIndex < exercises.length - 1) {
+            html += '<button class="next-btn" id="nextBtn">Siguiente Ejercicio →</button>';
+        } else {
+            html += '<div class="completion-banner"><div class="trophy">🏆</div><h2>¡Felicidades!</h2><p>Has completado todos los ejercicios de OracleTrainer. Ahora dominas la sintaxis Oracle SQL.</p></div>';
+        }
+    }
+
+    return html;
+}
+
+/* ═══════════════════════════════════════════════════════
+   LINE NUMBERS
+   ═══════════════════════════════════════════════════════ */
+function updateLineNumbers() {
+    const lines = sqlEditor.value.split('\n').length;
+    let html = '';
+    for (let i = 1; i <= Math.max(lines, 1); i++) html += i + '\n';
+    lineNumbers.textContent = html.trimEnd();
+}
+
+/* ═══════════════════════════════════════════════════════
+   NAVIGATION
+   ═══════════════════════════════════════════════════════ */
+function goTo(idx) {
+    if (idx >= 0 && idx < exercises.length) {
+        currentIndex = idx;
+        renderExercise();
+    }
+}
+
+function goNext() {
+    if (currentIndex < exercises.length - 1) goTo(currentIndex + 1);
+}
+
+function updateProgress() {
+    const total = exercises.length;
+    const done = completed.length;
+    progressText.textContent = `${done} / ${total} completados`;
+    progressFill.style.width = `${(done / total) * 100}%`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   MOBILE SIDEBAR
+   ═══════════════════════════════════════════════════════ */
+function openSidebar() {
+    sidebar.classList.add('open');
+    sidebarOverlay.style.display = 'block';
+    requestAnimationFrame(() => sidebarOverlay.classList.add('active'));
+}
+
+function closeSidebar() {
+    sidebar.classList.remove('open');
+    sidebarOverlay.classList.remove('active');
+    setTimeout(() => { sidebarOverlay.style.display = 'none'; }, 300);
+}
+
+/* ═══════════════════════════════════════════════════════
+   EVENT LISTENERS
+   ═══════════════════════════════════════════════════════ */
+
+/* Real-time validation */
+sqlEditor.addEventListener('input', () => {
+    updateLineNumbers();
+    validate();
+});
+
+/* Sync scroll for line numbers */
+sqlEditor.addEventListener('scroll', () => {
+    lineNumbers.scrollTop = sqlEditor.scrollTop;
+});
+
+/* Tab key → spaces */
+sqlEditor.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = sqlEditor.selectionStart;
+        const end = sqlEditor.selectionEnd;
+        sqlEditor.value = sqlEditor.value.substring(0, start) + '  ' + sqlEditor.value.substring(end);
+        sqlEditor.selectionStart = sqlEditor.selectionEnd = start + 2;
+        updateLineNumbers();
+        validate();
+    }
+});
+
+/* Reference toggle */
+refToggle.addEventListener('click', () => {
+    refToggle.classList.toggle('open');
+    refContent.classList.toggle('open');
+});
+
+/* Hint & Answer buttons */
+hintBtn.addEventListener('click', () => { hintText.classList.toggle('hidden'); });
+answerBtn.addEventListener('click', () => { answerText.classList.toggle('hidden'); });
+
+/* Mobile menu */
+menuToggle.addEventListener('click', openSidebar);
+sidebarOverlay.addEventListener('click', closeSidebar);
+
+/* Reset progress button */
+$('resetBtn').addEventListener('click', () => {
+    if (confirm('¿Seguro que deseas reiniciar todo tu progreso? Esta acción no se puede deshacer.')) {
+        completed = [];
+        currentIndex = 0;
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(STORAGE_IDX);
+        renderExercise();
+    }
+});
+
+/* ═══════════════════════════════════════════════════════
+   INIT
+   ═══════════════════════════════════════════════════════ */
+renderExercise();
+</script>
+</body>
+</html>
